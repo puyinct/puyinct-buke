@@ -5,15 +5,15 @@
 
 const CONFIG = {
   // === 分院名稱（換分院部署時只改這裡，各頁標題會自動帶入）===
-  TEMPLE_NAME: '普宜精舍',
+  TEMPLE_NAME: '普印精舍',
 
-  // === Supabase 連線（已填入普宜「星星」專案真實值）===
-  SUPABASE_URL: 'https://yiowkvxwvwpzebdriksu.supabase.co',
-  SUPABASE_ANON_KEY: 'sb_publishable_HFFBTwTbvPNGi_WnUssBpQ_ps7PS1Ie',
+  // === Supabase 連線（普印精舍 puyinct-buke 專案）===
+  SUPABASE_URL: 'https://hjpwqgtluvintzowujkr.supabase.co',
+  SUPABASE_ANON_KEY: 'sb_publishable_19hL-M5DcWKHiDhW38xZuQ_QoXW-IK8',
 
   // === zenclass kiosk API（同網域，不需額外金鑰）===
   API_BASE: 'https://zenclass.ctcm.org.tw',
-  UNIT_ID: 'UNIT01071',  // 普宜精舍固定值
+  UNIT_ID: 'UNIT01011',  // 普印精舍固定值（精舍代碼 11）
 
   // === 遲到分級（分鐘）===
   LATE: {
