@@ -1,12 +1,13 @@
-修正：查 zenclass 出席名單一律帶本精舍單位代碼（其他精舍原本會查到 0 筆）
+現場電腦同步程式自動更新：config.json 設 GITHUB_REPO 後，sync.js 跑完會從精舍自己的 GitHub 換上新版
 
-- 原因：官方 class_attend_records 沒帶 unitId 時預設當成普宜（UNIT01071），
-  普印、普因等精舍用自己的班級代碼查，回傳 0 筆（普印 12/15 實測：官方 39 人報到、同步 0 筆；
-  加上 unitId=UNIT01011 後取得 80 筆）。普宜加上 UNIT01071 結果不變（33 筆）。
-- domain/zenclass_sync.js：fetchAttendRecords 必帶 unitId（缺少時直接擋下，不再默默查普宜）
-- domain/zenclass_audit.js、zenclass_roster_check.js 與後台三個面板：傳入 CONFIG.UNIT_ID
-- ui/admin/panel_classes.js：綁定代碼的「掃描猜號碼」也帶 unitId，只會找到自己精舍的班
-- grabber/node_syncer/sync.js：現場電腦自動同步一併修正（已安裝的精舍需換新版 sync.js）
-- 單元測試補上 unitId 檢查；畫面測試以非普宜單位代碼模擬，同步／稽核／名單核對／櫃台皆正常
+- 起因：12/15 修正同步程式後，要遠端到普印、普因刷卡電腦一台台換 sync.js，現場不熟電腦很吃力
+- grabber/node_syncer/sync.js：同步做完後，若 config.json 有 GITHUB_REPO，下載
+  raw.githubusercontent.com/<GITHUB_REPO>/main/grabber/node_syncer/sync.js；
+  須通過「結尾完整標記、語法檢查（只編譯不執行）、含同步必要片段」才換，舊檔備份 sync.js.bak；
+  失敗一律沿用舊版並在 sync_log 記一行；內容相同不動不記；下一個時段才用新版
+  沒設 GITHUB_REPO 完全不檢查（普宜維持現狀）；只下載 sync.js，config.json／node.exe 不動
+- 取班別清單失敗不再直接結束程式，仍會檢查更新（壞掉時也能靠更新修好）
+- 新增 grabber/node_syncer/sync_update.test.js（不連網的單元測試，全過）；實測從 GitHub 下載舊版時正確拒換
+- config.example.json 加 GITHUB_REPO；README.txt、移交手冊.md 10.1 補說明、排程檢查與測試時機
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

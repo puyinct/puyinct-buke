@@ -2,5 +2,6 @@
   "SUPABASE_URL": "https://YOUR-PROJECT.supabase.co",
   "SUPABASE_ANON_KEY": "YOUR-ANON-PUBLISHABLE-KEY",
   "UNIT_ID": "YOUR-UNIT-ID",
-  "API_BASE": "https://zenclass.ctcm.org.tw"
+  "API_BASE": "https://zenclass.ctcm.org.tw",
+  "GITHUB_REPO": "YOUR-GITHUB-ACCOUNT/YOUR-buke-REPO"
 }

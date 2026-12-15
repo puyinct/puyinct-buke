@@ -9,6 +9,8 @@ const path = require('path');
 const http = require('http');
 const https = require('https');
 const { URL } = require('url');
+const vm   = require('vm');
+const crypto = require('crypto');
 
 // ── 設定 ─────────────────────────────────────────────
 const CFG = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8'));
@@ -16,6 +18,7 @@ const SUPABASE_URL      = CFG.SUPABASE_URL;
 const SUPABASE_ANON_KEY = CFG.SUPABASE_ANON_KEY;
 const UNIT_ID           = CFG.UNIT_ID;
 const API_BASE          = CFG.API_BASE;
+const GITHUB_REPO       = CFG.GITHUB_REPO || '';   // 選填，例 "puyinct/puyinct-buke"；有填才自動更新本程式
 const UA = 'Mozilla/5.0 (Windows NT 6.1) puyi-node-syncer';
 
 // ── 台北時間（UTC+8 固定、無日光節約，純算術避開舊 Node 的 ICU/locale 問題）──
@@ -123,7 +126,7 @@ async function main() {
 
   let classes;
   try { classes = await supabaseRpc('list_audit_classes', {}); }
-  catch (e) { log('X 取班別清單失敗：' + e.message); process.exit(1); }
+  catch (e) { log('X 取班別清單失敗：' + e.message); process.exitCode = 1; return; }
   classes = Array.isArray(classes) ? classes : [];
   if (!classes.length) { log('(略) 目前沒有已建檔的班別，結束。'); return; }
 
@@ -158,5 +161,68 @@ async function main() {
   log('===== 同步結束 =====');
 }
 
-module.exports = { taipeiParts, buildPClass, buildPRecords, supabaseRpc, zenclassGet, DOW_CHARS, INCLUDES };
-if (require.main === module) main();
+// ── 自動更新（2026-12-15）：同步做完後，到「本精舍自己的 GitHub」抓最新 sync.js ──
+//   ‧ config.json 沒有 GITHUB_REPO → 完全不檢查（普宜預設不加，維持現狀）。
+//   ‧ 新版必須：下載成功、結尾有完整標記、語法正確（只編譯不執行）、含同步必要片段；
+//     任何一項不符 → 保留舊版，只記一行 log。內容相同 → 不動、不記。
+//   ‧ 通過 → 舊檔備份 sync.js.bak，換新；下一個排程時段才會用新版。
+//   ‧ 只下載 sync.js，config.json／node.exe 一律不動。
+const UPDATE_END_MARK = '// @@PUYI-NODE-SYNCER-END@@';
+const UPDATE_REQUIRED = ['list_audit_classes', 'ingest_kiosk_attendance', 'class_attend_records', 'unitId', UPDATE_END_MARK];
+const REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+
+/** 純函式：判斷下載到的新版可不可以換上。回傳 { ok, reason } */
+function checkNewSource(newText, curText) {
+  if (typeof newText !== 'string' || newText.length < 2000) return { ok: false, reason: '下載內容太短或空白' };
+  if (newText.trimEnd().slice(-UPDATE_END_MARK.length) !== UPDATE_END_MARK) return { ok: false, reason: '檔案不完整（缺結尾標記）' };
+  const miss = UPDATE_REQUIRED.filter(k => newText.indexOf(k) === -1);
+  if (miss.length) return { ok: false, reason: '內容不像同步程式（缺 ' + miss.join('、') + '）' };
+  try { new vm.Script(newText, { filename: 'sync.js(new)' }); }
+  catch (e) { return { ok: false, reason: '語法錯誤：' + e.message }; }
+  if (curText != null && newText.replace(/\r\n/g, '\n') === String(curText).replace(/\r\n/g, '\n')) return { ok: false, same: true, reason: '已是最新版' };
+  return { ok: true, reason: '' };
+}
+
+function updateUrl(repo) {
+  return 'https://raw.githubusercontent.com/' + repo + '/main/grabber/node_syncer/sync.js';
+}
+
+async function selfUpdate(opts) {
+  const o = opts || {};
+  const repo = o.repo != null ? o.repo : GITHUB_REPO;
+  const file = o.file || __filename;
+  const get  = o.get || (url => httpRequest(url, 'GET', { 'User-Agent': UA, 'Cache-Control': 'no-cache' }, null, 15000));
+  const say  = o.log || log;
+  if (!repo) return 'skip';
+  if (!REPO_RE.test(repo)) { say('（檢查更新略過：config.json 的 GITHUB_REPO 格式不對，應為「帳號/程式庫」）'); return 'bad-config'; }
+  try {
+    const res = await get(updateUrl(repo));
+    if (res.status !== 200) throw new Error('GitHub HTTP ' + res.status);
+    const cur = fs.readFileSync(file, 'utf8');
+    const chk = checkNewSource(res.text, cur);
+    if (chk.same) return 'same';
+    if (!chk.ok) throw new Error(chk.reason);
+    const tmp = file + '.new';
+    fs.writeFileSync(tmp, res.text, 'utf8');
+    if (fs.readFileSync(tmp, 'utf8') !== res.text) throw new Error('暫存檔寫入不完整');
+    fs.copyFileSync(file, file + '.bak');
+    fs.renameSync(tmp, file);
+    const ver = crypto.createHash('sha1').update(res.text).digest('hex').slice(0, 7);
+    say('已更新同步程式（新版 ' + ver + '），下一個時段開始使用；舊版備份為 sync.js.bak');
+    return 'updated';
+  } catch (e) {
+    try { fs.unlinkSync(file + '.new'); } catch (e2) { /* 沒有暫存檔就算了 */ }
+    say('檢查更新失敗，沿用目前版本：' + e.message);
+    return 'failed';
+  }
+}
+
+module.exports = { taipeiParts, buildPClass, buildPRecords, supabaseRpc, zenclassGet, DOW_CHARS, INCLUDES,
+  checkNewSource, selfUpdate, updateUrl, UPDATE_END_MARK };
+if (require.main === module) {
+  main().catch(e => log('X 同步程式錯誤：' + e.message))
+    .then(() => selfUpdate())
+    .catch(() => { /* 更新失敗已記錄，不影響同步結果 */ });
+}
+// @@PUYI-NODE-SYNCER-END@@
+
