@@ -1,6 +1,11 @@
-移除舊版 Word 移交手冊 2026_補課系統移交手冊_20261202.docx
+新增後台「名單核對」：找出 zenclass 已退班／換班、補課系統仍在學的學員；並刪除 4 支書籤程式
 
-已由 2026_補課系統移交手冊_20261208.docx 取代，避免分院拿到舊版。
+- domain/zenclass_roster_check.js（附單元測試）：逐班查官方最近一堂名單，比對在學學員
+  （官方已退班／官方本班名單沒有＋補課系統也在哪一班）；官方名單空的班不判定
+- ui/admin/panel_zen_roster.js：結果表、逐一／全部「設為休學」（必經確認）；
+  登入後台時背景核對一次，有問題才顯示頁首提醒條
+- 實機（正式環境唯讀）：核對 8 班，列出 12 位官方已退班＋顏月卿（也在二夜初級班），與稽核結果一致
+- 刪除 grabber/bookmarklet.js、bookmarklet_quick.js、audit_bookmarklet.js、bookmarklet_build.js
+- 移交手冊.md：10.2 與常見問題補名單核對說明
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-Claude-Session: https://claude.ai/code/session_01WyNG4EYi3Y7uc3S7H4kCJN

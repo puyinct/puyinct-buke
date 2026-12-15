@@ -288,6 +288,7 @@ function todayStr() {
     dashSection.style.display   = 'block';
     staffNameEl.textContent     = staff.display_name || staff.role;
     datePicker.value            = todayStr();
+    window.KioskZenSync && window.KioskZenSync.refresh(); // 2026-12-15：同步這天報到按鈕跟著日期更新
     loadDay(datePicker.value);
     loadUpcomingTransfers();
     loadUpcomingMakeups();
@@ -296,6 +297,11 @@ function todayStr() {
   function showLogin() {
     loginSection.style.display  = 'block';
     dashSection.style.display   = 'none';
+  }
+
+  // 2026-12-15：「同步這天報到」按鈕（只綁一次，避免登出再登入重複綁定）
+  if (window.KioskZenSync) {
+    window.KioskZenSync.init({ sb, getDate: () => datePicker.value, onDone: () => loadDay(datePicker.value) });
   }
 
   if (staff) { showDashboard(); } else { showLogin(); }

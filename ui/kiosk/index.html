@@ -192,6 +192,8 @@
     <label style="font-size:14px;color:var(--muted);display:flex;align-items:center;gap:6px;margin-left:auto">
       日期：<input type="date" id="date-picker" class="buke-input" style="width:160px">
     </label>
+    <button id="btn-zen-sync" class="buke-btn buke-btn-ghost" style="font-size:14px;padding:6px 12px">同步這天報到</button>
+    <span id="zen-sync-note" style="font-size:14px;color:var(--muted)"></span>
   </div>
 
   <div class="buke-wrap">
@@ -319,6 +321,8 @@
 <script src="kiosk_render_todaylog.js"></script>
 <script src="kiosk_name_search.js"></script>
 <script src="kiosk_alerts.js"></script>
+<script src="../../domain/zenclass_sync.js"></script>
+<script src="kiosk_zen_sync.js"></script>
 <script src="kiosk.js"></script>
 </body>
 </html>

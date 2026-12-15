@@ -3463,9 +3463,13 @@ BEGIN
   END IF;
 
   -- 取第一筆（主班）供頂層顯示用
+  -- 2026-12-15：同一人有舊班（已結業）＋新班時，原本固定取最早建立的那筆，會挑到已結業的
+  -- 舊班（例：吳元生櫃台顯示五夜高級班、實際在四夜研經班），調班／培訓也會記到舊班。
+  -- 改成優先取「進行中」班，其次「準備中」，都沒有才退回已結業班（仍可補舊班缺課）。
   SELECT m.id, m.name, m.class_ref INTO v_primary
-    FROM members m WHERE m.member_id = v_member_id AND m.status = '在學'
-   ORDER BY m.id LIMIT 1;
+    FROM members m JOIN classes c ON c.id = m.class_ref
+   WHERE m.member_id = v_member_id AND m.status = '在學'
+   ORDER BY CASE c.status WHEN '進行中' THEN 0 WHEN '準備中' THEN 1 ELSE 2 END, m.id LIMIT 1;
 
   IF NOT FOUND THEN
     RETURN '{"found":false,"reason":"查無在學學員"}'::jsonb;
@@ -3542,7 +3546,7 @@ BEGIN
             ), '[]'::jsonb)
             FROM classes c2 WHERE c2.level = c.level AND c2.status = '進行中' AND c2.id <> m.class_ref
           )
-        ) ORDER BY m.id
+        ) ORDER BY CASE c.status WHEN '進行中' THEN 0 WHEN '準備中' THEN 1 ELSE 2 END, m.id   -- 2026-12-15：進行中的班排前面
       ), '[]'::jsonb)
       FROM members m JOIN classes c ON c.id = m.class_ref
       WHERE m.member_id = v_member_id AND m.status = '在學'
@@ -4137,9 +4141,11 @@ BEGIN
         ) ORDER BY m.member_id
       ), '[]'::jsonb)
       FROM (
+        -- 2026-12-15：代表班別優先取進行中的班（同 kiosk_lookup_member 主班規則）
         SELECT DISTINCT ON (m2.member_id) m2.id, m2.member_id, m2.name, m2.class_ref
-        FROM members m2 WHERE m2.member_id = ANY(v_ids) AND m2.status = '在學'
-        ORDER BY m2.member_id, m2.id
+        FROM members m2 JOIN classes c2 ON c2.id = m2.class_ref
+        WHERE m2.member_id = ANY(v_ids) AND m2.status = '在學'
+        ORDER BY m2.member_id, CASE c2.status WHEN '進行中' THEN 0 WHEN '準備中' THEN 1 ELSE 2 END, m2.id
       ) m
     )
   );
@@ -4171,11 +4177,12 @@ BEGIN
       SELECT x.member_id, x.name, x.class_name
       FROM (
         -- 同一人多班在學只取一筆代表班別（跟重構42 撞名清單同樣做法）
+        -- 2026-12-15：代表班別優先取進行中的班（同 kiosk_lookup_member 主班規則）
         SELECT DISTINCT ON (m.member_id)
-               m.member_id, m.name, (SELECT class_name FROM classes WHERE id = m.class_ref) AS class_name
-        FROM members m
+               m.member_id, m.name, c.class_name
+        FROM members m JOIN classes c ON c.id = m.class_ref
         WHERE m.name ILIKE '%' || v_query || '%' AND m.status = '在學'
-        ORDER BY m.member_id, m.id
+        ORDER BY m.member_id, CASE c.status WHEN '進行中' THEN 0 WHEN '準備中' THEN 1 ELSE 2 END, m.id
       ) x
       ORDER BY x.name
       LIMIT v_limit
@@ -4602,8 +4609,9 @@ GRANT  EXECUTE ON FUNCTION get_group_view(bigint)             TO anon;
 GRANT  EXECUTE ON FUNCTION get_class_view(bigint)             TO anon;
 GRANT  EXECUTE ON FUNCTION get_today_rollcall(bigint)         TO anon;
 GRANT  EXECUTE ON FUNCTION list_audit_classes()               TO anon, authenticated;
-GRANT  EXECUTE ON FUNCTION get_class_audit_snapshot(bigint)   TO anon;
-GRANT  EXECUTE ON FUNCTION auto_bind_class_id(bigint, text)   TO anon;
+-- 2026-12-15：後台「立即同步」「稽核比對」按鈕以管理員登入身分呼叫，補開 authenticated
+GRANT  EXECUTE ON FUNCTION get_class_audit_snapshot(bigint)   TO anon, authenticated;
+GRANT  EXECUTE ON FUNCTION auto_bind_class_id(bigint, text)   TO anon, authenticated;
 
 -- 8.3 補課規則
 REVOKE EXECUTE ON FUNCTION get_makeup_rules() FROM PUBLIC;
@@ -4749,7 +4757,7 @@ GRANT  EXECUTE ON FUNCTION kiosk_register_training_makeup(bigint, bigint, bigint
 
 -- 8.9 刷卡資料寫入管道
 REVOKE EXECUTE ON FUNCTION ingest_kiosk_attendance(text, date, jsonb, jsonb) FROM PUBLIC;
-GRANT  EXECUTE ON FUNCTION ingest_kiosk_attendance(text, date, jsonb, jsonb) TO anon;
+GRANT  EXECUTE ON FUNCTION ingest_kiosk_attendance(text, date, jsonb, jsonb) TO anon, authenticated;  -- authenticated：2026-12-15 後台立即同步
 
 -- 8.10 zenclass 自動排程同步：內部/手動測試用，不對 anon、authenticated 開放
 REVOKE EXECUTE ON FUNCTION cron_sync_kiosk_attendance() FROM PUBLIC;
