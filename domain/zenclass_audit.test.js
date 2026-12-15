@@ -77,12 +77,14 @@ const { T_MISSING, T_MISMATCH, T_NO_OFFIC, T_CONFIRMED, T_FAILED } = A.TYPES;
       sessions: [{ date: '2026-12-01', members: [{ member_id: 'M1', mark: 'V', source: 'kiosk' }] },
                  { date: '2026-12-08', members: [{ member_id: 'M1', mark: 'V', source: 'kiosk' }] }] }, error: null };
   } };
+  const auditUrls = [];
   const fetchFn = async (url) => {
+    auditUrls.push(url);
     if (url.indexOf('2026-12-08') !== -1) return { status: 200, json: async () => ({ errCode: 500 }) };
     return { status: 200, json: async () => ({ errCode: 200, items: [{ memberId: 'M1', attendMark: 'V' }] }) };
   };
   const progress = [];
-  const out = await A.runAudit(sb, { apiBase: 'https://zen.example', fetchFn, onProgress: p => progress.push(p),
+  const out = await A.runAudit(sb, { apiBase: 'https://zen.example', unitId: 'UNIT01011', fetchFn, onProgress: p => progress.push(p),
     classes: [{ class_ref: 1, class_name: '甲班', class_id: 'C1' }, { class_ref: 2, class_name: '乙班', class_id: 'C2' },
               { class_ref: 3, class_name: '丙班', class_id: 'C3' }, { class_ref: 4, class_name: '丁班', class_id: 'MANUAL-9' }] });
   assert.strictEqual(out.totalSessions, 2);
@@ -90,6 +92,11 @@ const { T_MISSING, T_MISMATCH, T_NO_OFFIC, T_CONFIRMED, T_FAILED } = A.TYPES;
   assert.deepStrictEqual(out.skipped.map(s2 => s2.class_name), ['乙班', '丙班', '丁班']);
   assert.ok(sbCalls.every(f => f === 'get_class_audit_snapshot'), '稽核唯讀');
   assert.ok(progress.some(p => p.sessionIndex === 2 && p.sessionTotal === 2));
+  assert.ok(auditUrls.length && auditUrls.every(u => u.indexOf('unitId=UNIT01011') !== -1), '查官方名單一律帶本精舍 unitId');
+  // 沒給 unitId：該堂記為官方查詢失敗，不會默默當成普宜去查
+  const noUnit = await A.runAudit(sb, { apiBase: 'https://zen.example', fetchFn,
+    classes: [{ class_ref: 1, class_name: '甲班', class_id: 'C1' }] });
+  assert.ok(noUnit.rows.length === 2 && noUnit.rows.every(r => r.type === T_FAILED), '缺 unitId 不可查');
 
   console.log('✅ zenclass_audit.test.js 全部通過');
 })().catch(e => { console.error('❌', e); process.exit(1); });

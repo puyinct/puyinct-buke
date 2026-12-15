@@ -1,11 +1,12 @@
-新增後台「名單核對」：找出 zenclass 已退班／換班、補課系統仍在學的學員；並刪除 4 支書籤程式
+修正：查 zenclass 出席名單一律帶本精舍單位代碼（其他精舍原本會查到 0 筆）
 
-- domain/zenclass_roster_check.js（附單元測試）：逐班查官方最近一堂名單，比對在學學員
-  （官方已退班／官方本班名單沒有＋補課系統也在哪一班）；官方名單空的班不判定
-- ui/admin/panel_zen_roster.js：結果表、逐一／全部「設為休學」（必經確認）；
-  登入後台時背景核對一次，有問題才顯示頁首提醒條
-- 實機（正式環境唯讀）：核對 8 班，列出 12 位官方已退班＋顏月卿（也在二夜初級班），與稽核結果一致
-- 刪除 grabber/bookmarklet.js、bookmarklet_quick.js、audit_bookmarklet.js、bookmarklet_build.js
-- 移交手冊.md：10.2 與常見問題補名單核對說明
+- 原因：官方 class_attend_records 沒帶 unitId 時預設當成普宜（UNIT01071），
+  普印、普因等精舍用自己的班級代碼查，回傳 0 筆（普印 12/15 實測：官方 39 人報到、同步 0 筆；
+  加上 unitId=UNIT01011 後取得 80 筆）。普宜加上 UNIT01071 結果不變（33 筆）。
+- domain/zenclass_sync.js：fetchAttendRecords 必帶 unitId（缺少時直接擋下，不再默默查普宜）
+- domain/zenclass_audit.js、zenclass_roster_check.js 與後台三個面板：傳入 CONFIG.UNIT_ID
+- ui/admin/panel_classes.js：綁定代碼的「掃描猜號碼」也帶 unitId，只會找到自己精舍的班
+- grabber/node_syncer/sync.js：現場電腦自動同步一併修正（已安裝的精舍需換新版 sync.js）
+- 單元測試補上 unitId 檢查；畫面測試以非普宜單位代碼模擬，同步／稽核／名單核對／櫃台皆正常
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

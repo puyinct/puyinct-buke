@@ -96,11 +96,11 @@ function toCsv(rows) {
 
 /**
  * 依序（班與班、堂與堂都不平行，避免打爆官方 API）稽核多個班。
- * @param opts { apiBase, classes, onProgress({ classIndex, classTotal, className, sessionIndex, sessionTotal }), fetchFn }
+ * @param opts { apiBase, unitId（本精舍單位代碼，必填）, classes, onProgress({ classIndex, classTotal, className, sessionIndex, sessionTotal }), fetchFn }
  * @returns { rows, skipped:[{class_name, reason}], totalSessions, classCount }
  */
 async function runAudit(sb, opts) {
-  const { apiBase, classes, onProgress } = opts;
+  const { apiBase, unitId, classes, onProgress } = opts;
   const fetchFn = opts.fetchFn || ((url, init) => fetch(url, init));
   const list = classes || [];
   const rows = [];
@@ -133,7 +133,7 @@ async function runAudit(sb, opts) {
       progress(si + 1, sessions.length);
       let items;
       try {
-        items = await Sync.fetchAttendRecords(fetchFn, apiBase, sess.date, snapshot.class_id);
+        items = await Sync.fetchAttendRecords(fetchFn, apiBase, sess.date, snapshot.class_id, unitId);
       } catch (e) {
         if (typeof console !== 'undefined') console.warn('[稽核] 官方查詢失敗', cls.class_name, sess.date, e.detail || e);
         rows.push({ class_name: cls.class_name, date: sess.date, member_id: '', name: '', status: '',

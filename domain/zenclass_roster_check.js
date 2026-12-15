@@ -44,11 +44,11 @@ function compareRoster(p) {
 
 /**
  * 逐班（不平行）核對。
- * @param opts { apiBase, classes（list_audit_classes 的結果）, today, fetchFn, onProgress(i, n, cls) }
+ * @param opts { apiBase, unitId（本精舍單位代碼，必填）, classes（list_audit_classes 的結果）, today, fetchFn, onProgress(i, n, cls) }
  * @returns { issues, skipped:[{ class_name, reason }], checked }
  */
 async function runRosterCheck(sb, opts) {
-  const { apiBase, onProgress } = opts;
+  const { apiBase, unitId, onProgress } = opts;
   const fetchFn = opts.fetchFn || ((url, init) => fetch(url, init));
   const today = opts.today || Sync.taipeiToday();
   const classes = (opts.classes || []).filter(c => c.status === '進行中');
@@ -74,7 +74,7 @@ async function runRosterCheck(sb, opts) {
 
     let items;
     try {
-      items = await Sync.fetchAttendRecords(fetchFn, apiBase, date, cls.class_id);
+      items = await Sync.fetchAttendRecords(fetchFn, apiBase, date, cls.class_id, unitId);
     } catch (e) {
       skipped.push({ class_name: cls.class_name, reason: Sync.friendlyError(e) });
       continue;

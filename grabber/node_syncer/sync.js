@@ -139,6 +139,7 @@ async function main() {
       const url = API_BASE + '/meditation/api/kiosk/class_attend_records'
         + '?classDate=' + encodeURIComponent(tp.dateStr)
         + '&classId=' + encodeURIComponent(cls.class_id)
+        + '&unitId=' + encodeURIComponent(UNIT_ID)   // 必帶：官方沒帶時預設當普宜，其他精舍會查到 0 筆
         + '&includes=' + encodeURIComponent(INCLUDES);
       const attend = await zenclassGet(url);
       if (attend.errCode !== 200) throw new Error('取報到名單失敗（errCode ' + attend.errCode + '）');

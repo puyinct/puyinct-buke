@@ -142,10 +142,14 @@ async function zenFetchJson(fetchFn, url, opts) {
   return json.items || [];
 }
 
-/** 取官方某班某日的報到名單 */
-function fetchAttendRecords(fetchFn, apiBase, dateStr, classId) {
+/** 取官方某班某日的報到名單
+ *  ⚠️ 一定要帶 unitId（本精舍單位代碼）：官方沒帶 unitId 時預設當成普宜（UNIT01071），
+ *  其他精舍的班會查到 0 筆（2026-12-15 普印實測發現）。 */
+async function fetchAttendRecords(fetchFn, apiBase, dateStr, classId, unitId) {
+  if (!unitId) throw zenError('official', '缺少精舍單位代碼（UNIT_ID），請檢查 config/config.js');
   const url = `${apiBase}/meditation/api/kiosk/class_attend_records`
     + `?classDate=${encodeURIComponent(dateStr)}&classId=${encodeURIComponent(classId)}`
+    + `&unitId=${encodeURIComponent(unitId)}`
     + `&includes=${encodeURIComponent(ZEN_ATTEND_INCLUDES)}`;
   return zenFetchJson(fetchFn, url);
 }
@@ -159,7 +163,7 @@ function fetchDateInfos(fetchFn, apiBase, unitId, dateStr) {
 
 /** 同步一班（班別已有真代碼），回傳寫入筆數 */
 async function syncOneClass(sb, fetchFn, { apiBase, unitId, dateStr }, cls) {
-  const items = await fetchAttendRecords(fetchFn, apiBase, dateStr, cls.class_id);
+  const items = await fetchAttendRecords(fetchFn, apiBase, dateStr, cls.class_id, unitId);
   const { data, error } = await sb.rpc('ingest_kiosk_attendance', {
     p_unit_id: unitId,
     p_date:    dateStr,

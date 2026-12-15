@@ -75,7 +75,7 @@ const R = require('./zenclass_roster_check');
     { class_ref: 4, class_name: '四班', class_id: 'CLS4', status: '進行中' },
     { class_ref: 5, class_name: '五班', class_id: 'CLS5', status: '進行中' },
   ];
-  const out = await R.runRosterCheck(sb, { apiBase: 'https://zen.example', classes, today: '2026-12-15', fetchFn });
+  const out = await R.runRosterCheck(sb, { apiBase: 'https://zen.example', unitId: 'UNIT01011', classes, today: '2026-12-15', fetchFn });
   assert.deepStrictEqual(out.issues.map(x => [x.member_id, x.kind, x.official_date]), [['B', 'dropped', '2026-12-08'], ['C', 'missing', '2026-12-08']]);
   assert.deepStrictEqual(out.issues[1].also_in, ['二夜班'], '換班者顯示也在哪一班');
   assert.ok(!out.issues.some(x => x.member_id === 'D'), '休學者不列');
@@ -84,6 +84,7 @@ const R = require('./zenclass_roster_check');
   assert.ok(out.skipped[0].reason.indexOf('名單是空的') !== -1);
   assert.ok(out.skipped[3].reason.indexOf('尚無已上課堂次') !== -1);
   assert.strictEqual(out.checked, 1);
+  assert.ok(urls.length && urls.every(u => u.indexOf('unitId=UNIT01011') !== -1), '查官方名單一律帶本精舍 unitId');
 
   console.log('✅ zenclass_roster_check.test.js 全部通過');
 })().catch(e => { console.error('❌', e); process.exit(1); });

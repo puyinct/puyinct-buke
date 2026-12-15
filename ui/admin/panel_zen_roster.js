@@ -17,7 +17,7 @@
   async function check(sb, onProgress) {
     const { data, error } = await sb.rpc('list_audit_classes');
     if (error) throw error;
-    return RC.runRosterCheck(sb, { apiBase: apiBase(), classes: data || [], onProgress });
+    return RC.runRosterCheck(sb, { apiBase: apiBase(), unitId: CONFIG.UNIT_ID, classes: data || [], onProgress });
   }
 
   function describe(x) {

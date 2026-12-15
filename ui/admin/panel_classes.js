@@ -343,6 +343,7 @@
     const parsed = splitClassIdAnchor(anchorClassId);
     if (!parsed) throw new Error(`錨點代碼「${anchorClassId}」格式無法解析（需為英文前綴＋數字）`);
     const apiBase   = (typeof CONFIG !== 'undefined' && CONFIG.API_BASE) || 'https://zenclass.ctcm.org.tw';
+    const unitId    = (typeof CONFIG !== 'undefined' && CONFIG.UNIT_ID) || 'UNIT01071';
     const anchorNum = parseInt(parsed.digits, 10);
     const width     = parsed.digits.length;
 
@@ -360,7 +361,8 @@
       const candidateId = parsed.prefix + String(num).padStart(width, '0');
       try {
         const url = `${apiBase}/meditation/api/kiosk/class_attend_records`
-          + `?classDate=${dateStr}&classId=${candidateId}&includes=${encodeURIComponent('className')}`;
+          + `?classDate=${dateStr}&classId=${candidateId}&unitId=${encodeURIComponent(unitId)}`
+          + `&includes=${encodeURIComponent('className')}`;   // 帶本精舍 unitId：只會找到自己精舍的班
         const res  = await fetch(url);
         const json = await res.json();
         if (json.errCode === 200 && Array.isArray(json.items) && json.items.length > 0) {

@@ -122,6 +122,14 @@ const Z = require('./zenclass_sync');
   res = await Z.syncClasses(fakeSb({}), { ...base, classes: [classes[0]], fetchFn: fakeFetch({ 'classId=CLS1': { errCode: 200, items: [] } }) });
   assert.deepStrictEqual([res[0].status, res[0].synced], ['ok', 0]);
 
+  // 5b) 官方名單網址一律帶本精舍 unitId（沒帶時官方預設當普宜，其他精舍查到 0 筆）
+  const seen = [];
+  await Z.syncClasses(fakeSb({}), { ...base, unitId: 'UNIT01011', classes: [classes[0]],
+    fetchFn: async (url) => { seen.push(url); return { status: 200, json: async () => ({ errCode: 200, items: [] }) }; } });
+  assert.ok(seen.some(u => u.indexOf('class_attend_records') !== -1 && u.indexOf('unitId=UNIT01011') !== -1), '名單查詢帶 unitId');
+  await assert.rejects(Z.fetchAttendRecords(async () => { throw new Error('不應連線'); }, 'https://zen.example', '2026-12-15', 'CLS1'),
+    e => e.message.indexOf('UNIT_ID') !== -1, '缺 unitId 直接擋下');
+
   // 6) 連線卡住 → 逾時後自動重試一次；重試成功就照常
   let n = 0;
   const flaky = async (url, init) => {

@@ -76,7 +76,7 @@
       resultEl.innerHTML = '';
       try {
         const out = await A.runAudit(sb, {
-          apiBase: CONFIG.API_BASE || 'https://zenclass.ctcm.org.tw', classes: targets,
+          apiBase: CONFIG.API_BASE || 'https://zenclass.ctcm.org.tw', unitId: CONFIG.UNIT_ID, classes: targets,
           onProgress: p => {
             progEl.textContent = `班別 ${p.classIndex}／${p.classTotal}：${p.className}`
               + (p.sessionTotal ? `　第 ${p.sessionIndex}／${p.sessionTotal} 堂` : '　準備中…');
