@@ -96,7 +96,7 @@
        只留清單本身：藏側邊選單、頁籤、篩選列、按鈕、編輯區；
        CTIS 勾選框列印時只顯示勾選結果文字，不印可互動的 checkbox 控件 */
     @media print {
-      .buke-header, #manual-warn-banner, .admin-sidebar,
+      .buke-header, #manual-warn-banner, #db-version-banner, .admin-sidebar,
       .buke-tabs, .no-print, .buke-btn, .action-row, .edit-area {
         display: none !important;
       }
@@ -170,6 +170,7 @@
 <div id="main-section" style="display:none">
   <div id="manual-warn-banner" style="display:none;margin:12px 16px 0"></div>
   <div id="roster-warn-banner" style="display:none;margin:12px 16px 0"></div>
+  <div id="db-version-banner" style="display:none;margin:12px 16px 0"></div>
   <div class="admin-shell">
 
     <!-- 左側選單 -->
@@ -210,7 +211,9 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="../../config/config.js" onerror="console.warn('找不到 config/config.js（請透過 localhost:8000 開啟）')"></script>
+<script src="../../config/db_required.js"></script>
 <script src="admin.js"></script>
+<script src="db_version_check.js"></script>
 <script src="panel_classes.js"></script>
 <script src="panel_classes_delete.js"></script>
 <script src="panel_leave.js"></script>
@@ -286,6 +289,8 @@
     } catch (e) { /* 靜默失敗，不影響主流程 */ }
   }
   checkManualWarning();
+  // 2026-12-15：資料庫版本號比對（資料庫較舊時頁首黃色提醒，不擋功能）
+  if (window.DbVersionCheck) window.DbVersionCheck.check(sb, document.getElementById('db-version-banner'));
   // 2026-12-15：官方名單核對（退班／換班仍在學）背景執行一次，有問題才顯示提醒條
   if (window.PanelZenRoster) window.PanelZenRoster.backgroundCheck(sb);
 

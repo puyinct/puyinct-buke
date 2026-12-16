@@ -17,6 +17,9 @@ db/*
 # 移交其他精舍需要靠 Fork 拿到這一支，特別留在 git 追蹤（2026-07-23 移交手冊撰寫時發現
 # db/ 整包排除會讓 Fork 策略拿不到安裝腳本，因此加此例外）。
 !db/full_setup_all_in_one.sql
+# 2026-12-15：修正檔（只有資料庫函式定義、沒有個資或金鑰）也放上 GitHub，各精舍 Fork 下來就有，
+# 後台「資料庫需要更新」提醒會指到這裡。
+!db/貼上用/
 
 # 系統/編輯器雜訊
 .DS_Store
@@ -50,3 +53,6 @@ grabber/audit_bookmarklet.min.txt
 # 完全拿不到，只會看到 node_syncer/ 這個現在唯一該用的版本。
 grabber/schedule_sync.ps1
 grabber/schedule_sync_v7_check.ps1
+
+# 2026-12-15：普宜本機用的發布腳本（推 release 分支），各精舍不需要
+release.bat

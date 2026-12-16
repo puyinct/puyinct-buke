@@ -1,13 +1,17 @@
-現場電腦同步程式自動更新：config.json 設 GITHUB_REPO 後，sync.js 跑完會從精舍自己的 GitHub 換上新版
+各精舍自動更新（release 發布版＋每天凌晨自動同步）與後台「資料庫版本」提醒
 
-- 起因：12/15 修正同步程式後，要遠端到普印、普因刷卡電腦一台台換 sync.js，現場不熟電腦很吃力
-- grabber/node_syncer/sync.js：同步做完後，若 config.json 有 GITHUB_REPO，下載
-  raw.githubusercontent.com/<GITHUB_REPO>/main/grabber/node_syncer/sync.js；
-  須通過「結尾完整標記、語法檢查（只編譯不執行）、含同步必要片段」才換，舊檔備份 sync.js.bak；
-  失敗一律沿用舊版並在 sync_log 記一行；內容相同不動不記；下一個時段才用新版
-  沒設 GITHUB_REPO 完全不檢查（普宜維持現狀）；只下載 sync.js，config.json／node.exe 不動
-- 取班別清單失敗不再直接結束程式，仍會檢查更新（壞掉時也能靠更新修好）
-- 新增 grabber/node_syncer/sync_update.test.js（不連網的單元測試，全過）；實測從 GitHub 下載舊版時正確拒換
-- config.example.json 加 GITHUB_REPO；README.txt、移交手冊.md 10.1 補說明、排程檢查與測試時機
+- .github/workflows/sync-from-release.yml：只在精舍 Fork 執行（nirvana0720 跳過），每天台北 02:00
+  把 nirvana0720/puyi-buke 的 release 分支「合併」進精舍 main（保留精舍自己的 config.js），
+  衝突就整個停下、main 不動；推上去後 Vercel 自動部署
+- 資料庫版本號：db/貼上用/9_資料庫版本號.sql（app_db_version 表＋get_db_version()／set_db_version(n)，
+  號碼只升不降；只有 authenticated 能讀版本、沒人能從網站改版本），full_setup 已同步
+- config/db_required.js（這一版需要第 9 號＋各號檔名）＋ ui/admin/db_version_check.js：
+  後台登入後比對，資料庫較舊時頁首黃色提醒「資料庫需要更新（缺第 N 號修正），請聯絡系統開發人員…」；
+  讀不到版本時提醒「無法確認資料庫版本」；不擋任何功能（附單元測試）
+- db/貼上用/ 修正檔改為放上 GitHub（.gitignore 例外），各精舍 Fork 下來就有
+- version.json（發布編號，供隔天自動檢查比對）；移交手冊.md 新增「自動更新」一節、修正檔取得方式
+- 隱私：註解中的學員真實姓名改為「某學員」（full_setup、7 號修正檔）
+- 測試：單元測試全過；畫面測試（版本 9／7／讀不到三種）；9 號 SQL 在本機 Postgres 測（重跑、只升不降、
+  anon 不能讀、authenticated 不能改）；workflow 合併流程本機模擬（正常合併保留 config.js、已最新略過、衝突中止）
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

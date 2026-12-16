@@ -3464,7 +3464,7 @@ BEGIN
 
   -- 取第一筆（主班）供頂層顯示用
   -- 2026-12-15：同一人有舊班（已結業）＋新班時，原本固定取最早建立的那筆，會挑到已結業的
-  -- 舊班（例：吳元生櫃台顯示五夜高級班、實際在四夜研經班），調班／培訓也會記到舊班。
+  -- 舊班（例：某學員櫃台顯示已結業的高級班、實際在研經班），調班／培訓也會記到舊班。
   -- 改成優先取「進行中」班，其次「準備中」，都沒有才退回已結業班（仍可補舊班缺課）。
   SELECT m.id, m.name, m.class_ref INTO v_primary
     FROM members m JOIN classes c ON c.id = m.class_ref
@@ -4775,3 +4775,45 @@ REVOKE EXECUTE ON FUNCTION cron_sync_kiosk_attendance() FROM PUBLIC;
 -- JOIN pg_namespace n ON n.oid = p.pronamespace
 -- WHERE n.nspname = 'public';
 -- ============================================================
+
+-- ============================================================
+-- 資料庫版本號（2026-12-15，同 db/貼上用/9_資料庫版本號.sql）
+-- 新安裝直接等於目前最新號碼；之後的修正檔最後都會呼叫 set_db_version(N)
+-- ============================================================
+
+CREATE TABLE IF NOT EXISTS app_db_version (
+  id         int PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  version    int NOT NULL DEFAULT 0,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+INSERT INTO app_db_version (id, version) VALUES (1, 0) ON CONFLICT (id) DO NOTHING;
+ALTER TABLE app_db_version ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON app_db_version FROM anon, authenticated;
+
+CREATE OR REPLACE FUNCTION get_db_version()
+RETURNS int
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT version FROM app_db_version WHERE id = 1;
+$$;
+
+CREATE OR REPLACE FUNCTION set_db_version(p_version int)
+RETURNS int
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  UPDATE app_db_version
+     SET version = GREATEST(version, p_version), updated_at = now()
+   WHERE id = 1
+  RETURNING version;
+$$;
+
+REVOKE ALL ON FUNCTION get_db_version()     FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION set_db_version(int)  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION get_db_version() TO authenticated;
+
+SELECT set_db_version(9) AS 目前資料庫版本號;
