@@ -200,6 +200,22 @@ async function kioskCancelMakeup(sb, staffId, makeupId) {
   return data;
 }
 
+// 2026-12-21 新增：櫃台編輯／取消培訓補課
+async function kioskEditTrainingMakeup(sb, staffId, trainingMakeupId, plannedDate, plannedSlot, earphone, note) {
+  const { data, error } = await sb.rpc('kiosk_edit_training_makeup', {
+    p_staff_id: staffId, p_training_makeup_id: trainingMakeupId,
+    p_planned_date: plannedDate, p_planned_slot: plannedSlot, p_earphone: earphone, p_note: note,
+  });
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+async function kioskCancelTrainingMakeup(sb, staffId, trainingMakeupId) {
+  const { data, error } = await sb.rpc('kiosk_cancel_training_makeup', { p_staff_id: staffId, p_training_makeup_id: trainingMakeupId });
+  if (error) throw new Error(error.message);
+  return data;
+}
+
 async function kioskCancelTransfer(sb, staffId, transferId) {
   const { data, error } = await sb.rpc('kiosk_cancel_transfer', { p_staff_id: staffId, p_transfer_id: transferId });
   if (error) throw new Error(error.message);
@@ -275,6 +291,19 @@ function todayStr() {
           await kioskEditMakeup(sb, staff.staff_id, makeupId, sessionRef, earphone, plannedDate, plannedSlot, note);
           loadUpcomingMakeups(); // 改完日期可能移出/移進目前天數範圍，整組重載最保險
           loadDay(datePicker.value); // 若改到今天，今日清單也同步更新
+        },
+        // 2026-12-21 新增：培訓補課列的編輯／取消登記
+        {
+          onEdit: async (trainingMakeupId, plannedDate, plannedSlot, earphone, note) => {
+            await kioskEditTrainingMakeup(sb, staff.staff_id, trainingMakeupId, plannedDate, plannedSlot, earphone, note);
+            loadUpcomingMakeups();
+            loadDay(datePicker.value);
+          },
+          onCancel: async (trainingMakeupId) => {
+            await kioskCancelTrainingMakeup(sb, staff.staff_id, trainingMakeupId);
+            loadUpcomingMakeups();
+            loadDay(datePicker.value);
+          },
         }
       );
     } catch (err) {
@@ -488,7 +517,9 @@ function todayStr() {
           });
         }
       }
-      renderTrainingMakeupsToday(day.training_makeups || [], {
+      // 今日清單本身沒帶 planned_date（就是畫面選的這天），補上給編輯表單當預設值
+      const trainingToday = (day.training_makeups || []).map(t => ({ ...t, planned_date: t.planned_date || date }));
+      renderTrainingMakeupsToday(trainingToday, {
         onAttend: async (trainingMakeupId, machineNumber) => {
           const result = await kioskTrainingMakeupAttend(sb, staff.staff_id, trainingMakeupId, machineNumber);
           await refreshTodayLogAndMachines();
@@ -505,6 +536,15 @@ function todayStr() {
         onComplete: async (trainingMakeupId) => {
           await kioskTrainingMakeupComplete(sb, staff.staff_id, trainingMakeupId);
           loadDay(datePicker.value); // 完成後重新載入，讓卡片從「今日培訓補課」清單消失
+        },
+        onEdit: async (trainingMakeupId, plannedDate, plannedSlot, earphone, note) => {
+          await kioskEditTrainingMakeup(sb, staff.staff_id, trainingMakeupId, plannedDate, plannedSlot, earphone, note);
+          loadDay(datePicker.value); // 改到別天會從今日清單移走
+          loadUpcomingMakeups();
+        },
+        onCancelReg: async (trainingMakeupId) => {
+          await kioskCancelTrainingMakeup(sb, staff.staff_id, trainingMakeupId);
+          loadUpcomingMakeups();
         },
       }, machineStatus, machineCount);
       KioskRender.renderTodayLog(todayLogRecords, todayLogCallbacks);

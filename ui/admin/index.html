@@ -170,7 +170,7 @@
 <div id="main-section" style="display:none">
   <div id="manual-warn-banner" style="display:none;margin:12px 16px 0"></div>
   <div id="roster-warn-banner" style="display:none;margin:12px 16px 0"></div>
-  <div id="db-version-banner" style="display:none;margin:12px 16px 0"></div>
+  <div id="db-version-banner" data-no-role-label style="display:none;margin:12px 16px 0"></div>
   <div class="admin-shell">
 
     <!-- 左側選單 -->
@@ -211,12 +211,14 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="../../config/config.js" onerror="console.warn('找不到 config/config.js（請透過 localhost:8000 開啟）')"></script>
+<script src="../role_labels.js"></script>
 <script src="../../config/db_required.js"></script>
 <script src="admin.js"></script>
 <script src="db_version_check.js"></script>
 <script src="panel_classes.js"></script>
 <script src="panel_classes_delete.js"></script>
 <script src="panel_leave.js"></script>
+<script src="panel_role_labels.js"></script>
 <script src="panel_assign.js"></script>
 <script src="panel_makeup_rules.js"></script>
 <script src="panel_overview.js"></script>
@@ -232,6 +234,8 @@
 <script src="../../domain/zenclass_sync.js"></script>
 <script src="../../domain/zenclass_audit.js"></script>
 <script src="panel_zen_sync.js"></script>
+<script src="../../domain/zenclass_audit_fix.js"></script>
+<script src="panel_zen_audit_fix.js"></script>
 <script src="panel_zen_audit.js"></script>
 <script src="../../domain/zenclass_roster_check.js"></script>
 <script src="panel_zen_roster.js"></script>

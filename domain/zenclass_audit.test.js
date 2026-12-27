@@ -50,6 +50,12 @@ const { T_MISSING, T_MISMATCH, T_NO_OFFIC, T_CONFIRMED, T_FAILED } = A.TYPES;
     ourMembers: [{ member_id: 'M1', mark: 'A', source: 'manual' }], rosterMap: roster });
   assert.strictEqual(r2[0].type, T_MISMATCH);
 
+  // 官方 V、我方 D（日補）／N（夜補）都是出席 → 不列；官方空白、缺席或其他標記仍要列
+  const pair = (off, our) => A.compareSession({ className: 'x', date: 'd', officialItems: [{ memberId: 'M1', attendMark: off }],
+    ourMembers: [{ member_id: 'M1', mark: our, source: 'manual' }], rosterMap: roster }).map(r => r.type);
+  assert.deepStrictEqual([pair('V', 'D'), pair('V', 'N')], [[], []], '日夜補＝官方 V');
+  assert.deepStrictEqual([pair('', 'D'), pair('A', 'N'), pair('V', 'O')], [[T_MISMATCH], [T_MISMATCH], [T_MISMATCH]]);
+
   // 官方 0 人、我方也 0 人
   assert.deepStrictEqual(A.compareSession({ className: 'x', date: 'd', officialItems: [], ourMembers: [], rosterMap: roster }), []);
 

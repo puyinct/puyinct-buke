@@ -105,7 +105,9 @@
   function parseRoleText(text) {
     const t = String(text || '');
     return {
-      base: t.includes('班長') ? '班長' : (t.includes('學長') ? '學長' : null),
+      // 2026-12-22：新舊寫法都認（例如精舍設定成「總學員長」「學員長」時，填這兩個詞或原本的班長／學長都可以）
+      base: window.RoleLabels ? window.RoleLabels.toCode(t)
+                              : (t.includes('班長') ? '班長' : (t.includes('學長') ? '學長' : null)),
       rollcall: t.includes('點名'),
     };
   }

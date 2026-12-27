@@ -4,7 +4,7 @@
 'use strict';
 (function (root) {
   const DB_REQUIRED = {
-    REQUIRED: 9,
+    REQUIRED: 11,
     FILES: {
       1: '1_更新同步程式.sql',
       2: '2_預覽補缺席名單.sql',
@@ -15,6 +15,8 @@
       7: '7_櫃台主班優先取進行中的班.sql',
       8: '8_同步稽核按鈕權限.sql',
       9: '9_資料庫版本號.sql',
+      10: '10_櫃台培訓補課編輯取消.sql',
+      11: '11_執事稱呼設定.sql',
     },
   };
   if (typeof module !== 'undefined') module.exports = DB_REQUIRED;

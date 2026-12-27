@@ -1,5 +1,6 @@
 // 職責：稽核比對的共用核心（唯讀）——把我方整期出缺勤快照跟官方 zenclass 報到系統逐堂比對
-//   邏輯與比對規則搬自已移除的 grabber/audit_bookmarklet.js，規則逐字保留。
+//   邏輯與比對規則搬自已移除的 grabber/audit_bookmarklet.js，規則逐字保留；
+//   2026-12-27 起另加「官方 V＝我方 D／N 視為一致」。
 // 不負責：畫面渲染（ui/admin/panel_zen_audit.js）；不呼叫任何寫入資料的函式。
 // 依賴：domain/zenclass_sync.js（fetchAttendRecords、friendlyError）
 
@@ -52,7 +53,9 @@ function compareSession(p) {
     if (off && our) {
       // 官方對沒來的人通常留空；我方空白＝O，兩者都是缺席，視為一致
       const isSameAbsence = off.mark === '' && our.mark === 'O';
-      if (off.mark === our.mark || isSameAbsence) return;
+      // 我方 D（日補）／N（夜補），官方有時只記 V，兩者都是出席，視為一致（2026-12-27）
+      const isSameAttend = off.mark === 'V' && (our.mark === 'D' || our.mark === 'N');
+      if (off.mark === our.mark || isSameAbsence || isSameAttend) return;
       const isManuallyConfirmed = our.source === 'manual' && ['V', 'L', 'ML', 'M'].indexOf(our.mark) !== -1;
       rows.push({ ...base, name: off.name, official_mark: off.mark, our_mark: our.mark, source: our.source,
         type: isLeft ? T_MISMATCH + LEFT_SUFFIX : (isManuallyConfirmed ? T_CONFIRMED : T_MISMATCH) });
@@ -136,13 +139,13 @@ async function runAudit(sb, opts) {
         items = await Sync.fetchAttendRecords(fetchFn, apiBase, sess.date, snapshot.class_id, unitId);
       } catch (e) {
         if (typeof console !== 'undefined') console.warn('[稽核] 官方查詢失敗', cls.class_name, sess.date, e.detail || e);
-        rows.push({ class_name: cls.class_name, date: sess.date, member_id: '', name: '', status: '',
+        rows.push({ class_ref: cls.class_ref, class_name: cls.class_name, date: sess.date, member_id: '', name: '', status: '',
           official_mark: '', our_mark: '', source: '', type: T_FAILED,
           note: e && e.kind === 'network' ? Sync.friendlyError(e) : '' });
         continue;
       }
       compareSession({ className: cls.class_name, date: sess.date, officialItems: items,
-        ourMembers: sess.members || [], rosterMap }).forEach(r => rows.push(r));
+        ourMembers: sess.members || [], rosterMap }).forEach(r => rows.push({ ...r, class_ref: cls.class_ref }));
     }
   }
   return { rows, skipped, totalSessions, classCount: list.length };

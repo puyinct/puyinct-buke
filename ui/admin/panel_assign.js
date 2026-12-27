@@ -39,6 +39,7 @@
         .join('');
 
       container.innerHTML = `
+        <div id="as-role-labels"></div>
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
           <select class="buke-select" id="as-sel-class" style="min-width:160px">
             <option value="">— 選班別 —</option>${opts}
@@ -59,6 +60,9 @@
           </div>
           <div id="as-search-result"></div>
         </div>`;
+
+      // 2026-12-22：執事稱呼設定卡片（panel_role_labels.js）
+      if (window.PanelRoleLabels) window.PanelRoleLabels.render(sb, container.querySelector('#as-role-labels'));
 
       // 班別切換 → 更新組別下拉
       container.querySelector('#as-sel-class').addEventListener('change', async () => {

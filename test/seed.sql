@@ -8,89 +8,105 @@
 -- 執行前提：這個測試專案要先貼過 db/full_setup_all_in_one.sql 建好 16 張表、66 支函式。
 --
 -- 可重複執行：開頭會先清掉同一批測試資料（member_id 用 9 開頭，不會撞到真實學號）再重建。
+-- 2026-12-22 起：建資料的部分包成 test_reseed()，run.bat 每次自動重建成今天，只有第一次（或本檔改過）才要貼。
 
-BEGIN;
+-- ============================================================
+-- test_reseed()（2026-12-22 改）：清掉舊的測試資料、依「今天」重建。
+-- run.js 每次開始測試前會自動呼叫，所以不用再每天手動重貼本檔；
+-- 本檔最後也會呼叫一次，貼本檔＝重建一次假資料（跟以前一樣）。
+-- ⚠️ 只建在測試專案；裡面的 DELETE 只刪 TESTUNIT 測試班與 test_staff。
+-- ============================================================
+CREATE OR REPLACE FUNCTION test_reseed()
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $fn$
+BEGIN
+  -- 先清掉舊的測試資料（cascade 會連帶刪 members / sessions / attendance）
+  DELETE FROM classes WHERE unit_id = 'TESTUNIT' AND class_id IN ('TEST-CLASS-01', 'TEST-CLASS-02');
+  DELETE FROM staff_accounts WHERE username = 'test_staff';
 
--- 先清掉舊的測試資料（cascade 會連帶刪 members / sessions / attendance）
-DELETE FROM classes WHERE unit_id = 'TESTUNIT' AND class_id IN ('TEST-CLASS-01', 'TEST-CLASS-02');
-DELETE FROM staff_accounts WHERE username = 'test_staff';
+  -- 1) 測試用義工帳號（kiosk_* 系列函式都要求 p_staff_id 是有效義工才能呼叫）
+  INSERT INTO staff_accounts (username, password_hash, display_name, role, is_active)
+  VALUES ('test_staff', 'not_a_real_hash_only_for_test', '測試義工', 'volunteer', true);
 
--- 1) 測試用義工帳號（kiosk_* 系列函式都要求 p_staff_id 是有效義工才能呼叫）
-INSERT INTO staff_accounts (username, password_hash, display_name, role, is_active)
-VALUES ('test_staff', 'not_a_real_hash_only_for_test', '測試義工', 'volunteer', true);
-
--- 2) 測試班 + 2 名測試學員（member_id 用 900000001/900000002，一看就知道是測試用）
-WITH c AS (
-  INSERT INTO classes (unit_id, class_id, class_name, level, day_of_week, day_night, total_sessions, teacher)
-  VALUES ('TESTUNIT', 'TEST-CLASS-01', '測試班', '中', '三', '夜', 20, '測試法師')
-  RETURNING id
-)
-INSERT INTO members (member_id, name, dharma_name, gender, group_id, group_num, class_ref)
-SELECT v.member_id, v.name, v.dharma_name, v.gender, v.group_id, v.group_num, c.id
-FROM c, (VALUES
-  ('900000001', '測試甲', '傳測', '男', '男1組', '1-1'),
-  ('900000002', '測試乙', '傳試', '女', '女1組', '1-1')
-) AS v(member_id, name, dharma_name, gender, group_id, group_num);
-
--- 3) 兩堂課：10 天前（用來測缺課補課期限）、今天（用來測「今天調班/補課」不被誤擋）
-INSERT INTO sessions (class_ref, date, week_num, is_held)
-SELECT cl.id, d.date, d.wk, true
-FROM classes cl, (VALUES
-  (CURRENT_DATE - 10, 1),
-  (CURRENT_DATE,       2)
-) AS d(date, wk)
-WHERE cl.unit_id = 'TESTUNIT' AND cl.class_id = 'TEST-CLASS-01';
-
--- 4) 出勤：測試甲 10 天前缺課(O)，其餘都出席
-INSERT INTO attendance (member_ref, session_ref, mark, source)
-SELECT mem.id, ses.id,
-  CASE WHEN mem.member_id = '900000001' AND ses.date = CURRENT_DATE - 10 THEN 'O' ELSE 'V' END,
-  'api'
-FROM members mem
-JOIN classes  cl  ON cl.id  = mem.class_ref
-JOIN sessions ses ON ses.class_ref = cl.id
-WHERE cl.unit_id = 'TESTUNIT' AND cl.class_id = 'TEST-CLASS-01';
-
--- 5) 點名頁「今天調來的學員」（2026-12-01）：測試甲當測試班的點名；另建一個日班，
---    丙／丁／戊 三人分別在今天／昨天／明天調來測試班。
---    日期一律用台北時間的今天（跟 get_today_rollcall 同算法），凌晨跑測試也不會差一天。
-INSERT INTO assignments (member_id, class_ref, role)
-SELECT '900000001', id, '點名' FROM classes
-WHERE unit_id = 'TESTUNIT' AND class_id = 'TEST-CLASS-01';
-
--- 2026-12-02 班長看板「今天調來的學員」（get_class_view.transfers_in）：測試乙當測試班的班長
--- （不用測試甲兼任：get_class_view 用 SELECT role INTO 取單筆，同人同班兩筆角色會取到哪筆不一定）
-INSERT INTO assignments (member_id, class_ref, role)
-SELECT '900000002', id, '班長' FROM classes
-WHERE unit_id = 'TESTUNIT' AND class_id = 'TEST-CLASS-01';
-
-WITH c AS (
-  INSERT INTO classes (unit_id, class_id, class_name, level, day_of_week, day_night, total_sessions, teacher)
-  VALUES ('TESTUNIT', 'TEST-CLASS-02', '測試日班', '中', '四', '日', 20, '測試法師')
-  RETURNING id
-), s AS (
-  INSERT INTO sessions (class_ref, date, week_num, is_held)
-  SELECT id, (now() AT TIME ZONE 'Asia/Taipei')::date, 2, true FROM c
-  RETURNING id
-), m AS (
+  -- 2) 測試班 + 2 名測試學員（member_id 用 900000001/900000002，一看就知道是測試用）
+  WITH c AS (
+    INSERT INTO classes (unit_id, class_id, class_name, level, day_of_week, day_night, total_sessions, teacher)
+    VALUES ('TESTUNIT', 'TEST-CLASS-01', '測試班', '中', '三', '夜', 20, '測試法師')
+    RETURNING id
+  )
   INSERT INTO members (member_id, name, dharma_name, gender, group_id, group_num, class_ref)
-  SELECT v.member_id, v.name, v.dharma_name, '女', '女1組', v.group_num, c.id
+  SELECT v.member_id, v.name, v.dharma_name, v.gender, v.group_id, v.group_num, c.id
   FROM c, (VALUES
-    ('900000003', '測試丙', '傳調', '1-1'),
-    ('900000004', '測試丁', '傳昨', '1-2'),
-    ('900000005', '測試戊', '傳明', '1-3')
-  ) AS v(member_id, name, dharma_name, group_num)
-  RETURNING id, member_id
-)
-INSERT INTO transfers (member_ref, from_session_ref, to_class_ref, to_date, status, registered_by)
-SELECT m.id, s.id, tc.id,
-       (now() AT TIME ZONE 'Asia/Taipei')::date
-         + CASE m.member_id WHEN '900000004' THEN -1 WHEN '900000005' THEN 1 ELSE 0 END,
-       '已登記', '本人'
-FROM m, s, classes tc
-WHERE tc.unit_id = 'TESTUNIT' AND tc.class_id = 'TEST-CLASS-01';
+    ('900000001', '測試甲', '傳測', '男', '男1組', '1-1'),
+    ('900000002', '測試乙', '傳試', '女', '女1組', '1-1')
+  ) AS v(member_id, name, dharma_name, gender, group_id, group_num);
 
-COMMIT;
+  -- 3) 兩堂課：10 天前（用來測缺課補課期限）、今天（用來測「今天調班/補課」不被誤擋）
+  INSERT INTO sessions (class_ref, date, week_num, is_held)
+  SELECT cl.id, d.date, d.wk, true
+  FROM classes cl, (VALUES
+    (CURRENT_DATE - 10, 1),
+    (CURRENT_DATE,       2)
+  ) AS d(date, wk)
+  WHERE cl.unit_id = 'TESTUNIT' AND cl.class_id = 'TEST-CLASS-01';
+
+  -- 4) 出勤：測試甲 10 天前缺課(O)，其餘都出席
+  INSERT INTO attendance (member_ref, session_ref, mark, source)
+  SELECT mem.id, ses.id,
+    CASE WHEN mem.member_id = '900000001' AND ses.date = CURRENT_DATE - 10 THEN 'O' ELSE 'V' END,
+    'api'
+  FROM members mem
+  JOIN classes  cl  ON cl.id  = mem.class_ref
+  JOIN sessions ses ON ses.class_ref = cl.id
+  WHERE cl.unit_id = 'TESTUNIT' AND cl.class_id = 'TEST-CLASS-01';
+
+  -- 5) 點名頁「今天調來的學員」（2026-12-01）：測試甲當測試班的點名；另建一個日班，
+  --    丙／丁／戊 三人分別在今天／昨天／明天調來測試班。
+  --    日期一律用台北時間的今天（跟 get_today_rollcall 同算法），凌晨跑測試也不會差一天。
+  INSERT INTO assignments (member_id, class_ref, role)
+  SELECT '900000001', id, '點名' FROM classes
+  WHERE unit_id = 'TESTUNIT' AND class_id = 'TEST-CLASS-01';
+
+  -- 2026-12-02 班長看板「今天調來的學員」（get_class_view.transfers_in）：測試乙當測試班的班長
+  -- （不用測試甲兼任：get_class_view 用 SELECT role INTO 取單筆，同人同班兩筆角色會取到哪筆不一定）
+  INSERT INTO assignments (member_id, class_ref, role)
+  SELECT '900000002', id, '班長' FROM classes
+  WHERE unit_id = 'TESTUNIT' AND class_id = 'TEST-CLASS-01';
+
+  WITH c AS (
+    INSERT INTO classes (unit_id, class_id, class_name, level, day_of_week, day_night, total_sessions, teacher)
+    VALUES ('TESTUNIT', 'TEST-CLASS-02', '測試日班', '中', '四', '日', 20, '測試法師')
+    RETURNING id
+  ), s AS (
+    INSERT INTO sessions (class_ref, date, week_num, is_held)
+    SELECT id, (now() AT TIME ZONE 'Asia/Taipei')::date, 2, true FROM c
+    RETURNING id
+  ), m AS (
+    INSERT INTO members (member_id, name, dharma_name, gender, group_id, group_num, class_ref)
+    SELECT v.member_id, v.name, v.dharma_name, '女', '女1組', v.group_num, c.id
+    FROM c, (VALUES
+      ('900000003', '測試丙', '傳調', '1-1'),
+      ('900000004', '測試丁', '傳昨', '1-2'),
+      ('900000005', '測試戊', '傳明', '1-3')
+    ) AS v(member_id, name, dharma_name, group_num)
+    RETURNING id, member_id
+  )
+  INSERT INTO transfers (member_ref, from_session_ref, to_class_ref, to_date, status, registered_by)
+  SELECT m.id, s.id, tc.id,
+         (now() AT TIME ZONE 'Asia/Taipei')::date
+           + CASE m.member_id WHEN '900000004' THEN -1 WHEN '900000005' THEN 1 ELSE 0 END,
+         '已登記', '本人'
+  FROM m, s, classes tc
+  WHERE tc.unit_id = 'TESTUNIT' AND tc.class_id = 'TEST-CLASS-01';
+
+  RETURN test_get_seed_ids();
+END;
+$fn$;
+REVOKE EXECUTE ON FUNCTION test_reseed() FROM PUBLIC;
+GRANT  EXECUTE ON FUNCTION test_reseed() TO anon;
 
 -- ============================================================
 -- 測試輔助 RPC（只存在於測試專案，正式環境不需要也不會有這兩支）
@@ -222,5 +238,5 @@ $$;
 REVOKE EXECUTE ON FUNCTION test_set_transfer_day(text, int) FROM PUBLIC;
 GRANT  EXECUTE ON FUNCTION test_set_transfer_day(text, int) TO anon;
 
--- 驗收：應該要看到 staff_id 跟兩個 member 的 id 都不是 null
-SELECT test_get_seed_ids();
+-- 建一次今天的假資料；驗收：應該要看到 staff_id 跟兩個 member 的 id 都不是 null
+SELECT test_reseed();

@@ -260,6 +260,12 @@
       <div id="kiosk-makeups"></div>
     </div>
 
+    <!-- 今日培訓補課（2026-12-21 移到今日補課下方、未來調班上方） -->
+    <div class="kiosk-section">
+      <div class="kiosk-section-title">今日培訓補課</div>
+      <div id="kiosk-training-makeups"></div>
+    </div>
+
     <!-- 未來日↔夜間調班補課 -->
     <div class="kiosk-section kiosk-section-warn">
       <div class="kiosk-upcoming-title">
@@ -304,17 +310,12 @@
       </div>
     </div>
 
-    <!-- 今日培訓補課 -->
-    <div class="kiosk-section">
-      <div class="kiosk-section-title">今日培訓補課</div>
-      <div id="kiosk-training-makeups"></div>
-    </div>
-
   </div><!-- /.buke-wrap -->
 </div><!-- /#dashboard-section -->
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="../../config/config.js" onerror="document.getElementById('login-err').textContent='設定檔載入失敗'"></script>
+<script src="../role_labels.js"></script>
 <script src="kiosk_render.js"></script>
 <script src="kiosk_render_training.js"></script>
 <script src="kiosk_render_upcoming.js"></script>

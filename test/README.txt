@@ -14,7 +14,9 @@
 1. 到測試專案（Supabase Dashboard → 選 puyi-buke-test 專案）的 SQL Editor，
    依序貼上執行：
    a) db/full_setup_all_in_one.sql   （建 16 張表、66 支函式）
-   b) test/seed.sql                  （灌測試資料 + 建 2 支測試專用輔助 RPC）
+   b) test/seed.sql                  （建測試專用輔助 RPC，並灌一次測試資料）
+   （2026-12-22 起：之後每次雙擊 run.bat 都會自動把測試資料重建成今天，
+     不用再每天重貼 seed.sql。只有 seed.sql 本身改過，才要再貼一次。）
 
 2. 確認 test/config.json 裡的 SUPABASE_URL、SUPABASE_ANON_KEY 是測試專案的值
    （不是正式環境的！可以到 Settings → API 頁面複製）。
@@ -25,7 +27,7 @@
 ----------
 1. 改了 db/ 底下任何一支 RPC 主檔，準備要貼到正式環境之前
 2. 先把改過的 SQL 貼到「測試專案」的 SQL Editor 跑一次（更新測試專案的函式定義）
-3. 雙擊 test\run.bat
+3. 雙擊 test\run.bat（會先自動重建今天的測試資料，再開始測）
 4. 全部綠燈（✅）再把同一份 SQL 貼到正式環境；有紅燈（❌）先不要貼，把畫面截圖
    或複製錯誤訊息回報，一起看是 SQL 本身的問題還是測試案例要調整
 

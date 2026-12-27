@@ -821,7 +821,8 @@ function renderTransferRegisterForm(containerId, member, classes, onSubmit) {
 // kiosk.js 算好的同一份資料（見 loadDay 裡 computeMachineStatus 已經把兩邊到場紀錄併在一起）。
 // callbacks = {onAttend, onCancelAttend, onDepart, onComplete}
 function renderTrainingMakeupsToday(trainingMakeups, callbacks, machineStatus, machineCount) {
-  const { onAttend, onCancelAttend, onDepart, onComplete } = callbacks || {};
+  // 2026-12-21：加 onEdit（改預約日期／時間／耳機／備註）、onCancelReg（取消登記，只限從沒到場過）
+  const { onAttend, onCancelAttend, onDepart, onComplete, onEdit, onCancelReg } = callbacks || {};
   const el = document.getElementById('kiosk-training-makeups');
   if (!el) return;
   if (!trainingMakeups.length) {
@@ -858,8 +859,11 @@ function renderTrainingMakeupsToday(trainingMakeups, callbacks, machineStatus, m
                 style="font-size:13px;padding:5px 12px;background:var(--ok-tx);border-color:var(--ok-tx)"${disNext}>
           補課完成
         </button>
+        ${onEdit ? `<button class="buke-btn buke-btn-ghost" data-edit-training="${i}" style="font-size:13px;padding:5px 12px"${openAttendance ? ' disabled title="已到場中，請先結案再編輯"' : ''}>編輯</button>` : ''}
+        ${onCancelReg && attendCount === 0 ? `<button class="buke-btn buke-btn-ghost" data-cancelreg-training="${i}" style="font-size:13px;padding:5px 12px">取消登記</button>` : ''}
         <span id="tmk-msg-${i}" style="font-size:13px"></span>
       </div>
+      <div id="tmk-edit-${i}"></div>
     </div>`;
   }).join('');
 
@@ -900,6 +904,25 @@ function renderTrainingMakeupsToday(trainingMakeups, callbacks, machineStatus, m
         msg.textContent = `❌ ${e.message}`; msg.style.color = 'var(--danger-tx)';
         btn.disabled = false;
       }
+    });
+  });
+
+  el.querySelectorAll('[data-edit-training]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const i = Number(btn.dataset.editTraining);
+      if (!window.KioskTrainingRender) return;
+      window.KioskTrainingRender.toggleTrainingMakeupEditForm(`tmk-edit-${i}`, trainingMakeups[i], onEdit);
+    });
+  });
+
+  el.querySelectorAll('[data-cancelreg-training]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const i    = Number(btn.dataset.cancelregTraining);
+      const card = btn.closest('.buke-card');
+      kioskInlineConfirm(card, `確定要取消 ${trainingMakeups[i].member_name} 這筆培訓補課登記嗎？`, async () => {
+        await onCancelReg(trainingMakeups[i].training_makeup_id);
+        card.style.display = 'none';
+      });
     });
   });
 

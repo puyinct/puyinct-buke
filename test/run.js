@@ -8,7 +8,7 @@
 //
 // 前提（第一次用，或測試專案重建過，才需要重做）：
 //   1) 到測試專案的 SQL Editor 貼過 db/full_setup_all_in_one.sql（建表 + 建函式）
-//   2) 到測試專案的 SQL Editor 貼過 test/seed.sql（灌測試資料 + 建測試輔助 RPC）
+//   2) 到測試專案的 SQL Editor 貼過 test/seed.sql（建測試輔助 RPC；2026-12-22 起每次執行會自動呼叫 test_reseed 重建今天的資料）
 //   3) test/config.json 填的是測試專案的 URL/anon key（不是正式環境的）
 //
 // 以後要加新測試案例：抄下面 test(...) 的寫法，複製一段改內容即可，
@@ -105,8 +105,16 @@ function assertEqual(actual, expected, label) {
 
   let seed = null;
 
-  await test('連線 + 讀取種子資料（test_get_seed_ids）', async () => {
-    seed = await rpc('test_get_seed_ids', {});
+  await test('連線 + 重建今天的種子資料（test_reseed）', async () => {
+    // 2026-12-22：每次先把假資料重建成「今天」，不用再每天手動重貼 test/seed.sql
+    try {
+      seed = await rpc('test_reseed', {});
+    } catch (e) {
+      if (/test_reseed|PGRST202|404/.test(e.message)) {
+        throw new Error('測試專案還沒有 test_reseed，請到 puyi-buke-test 的 SQL Editor 貼一次 test/seed.sql（之後就不用再貼）');
+      }
+      throw e;
+    }
     if (!seed || !seed.staff_id) {
       throw new Error('找不到 test_staff，請先到測試專案 SQL Editor 貼過 test/seed.sql');
     }

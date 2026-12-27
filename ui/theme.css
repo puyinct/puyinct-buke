@@ -163,7 +163,9 @@ body {
 
 /* ── 看板表格：表頭底色＋每列分隔線＋斑馬紋，手機上區隔清楚 ── */
 .buke-table { width:100%; border-collapse:collapse; }
+.buke-table th, .buke-table td { padding: 6px 14px 6px 8px; }
 .buke-table thead th {
+  text-align: left;   /* 表頭跟內容一樣靠左，欄位才對得起來 */
   background: rgba(0,0,0,0.06);
   border-bottom: 2px solid rgba(0,0,0,0.12);
 }

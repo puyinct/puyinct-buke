@@ -158,6 +158,74 @@ function renderTrainingRegisterForm(containerId, member, classes, rules, onFetch
   });
 }
 
+// ── 培訓補課編輯表單（2026-12-21 新增，櫃台「今日培訓補課」與「未來預約補課」共用）──
+// 只改預約日期、時間、耳機、備註；不能換堂次（要換請取消登記後重新登記）。
+// tm = {training_makeup_id, class_name, topic, session_date, planned_date, planned_slot, earphone, note}
+// onEdit(trainingMakeupId, plannedDate, plannedSlot, earphone, note) => Promise
+function _ktrEsc(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function toggleTrainingMakeupEditForm(areaId, tm, onEdit) {
+  const area = document.getElementById(areaId);
+  if (!area) return;
+  if (area.innerHTML) { area.innerHTML = ''; return; }
+
+  const hourOpts = Array.from({length:24},(_,h)=>`<option value="${String(h).padStart(2,'0')}">${String(h).padStart(2,'0')}</option>`).join('');
+  const minOpts  = Array.from({length:12},(_,mi)=>`<option value="${String(mi*5).padStart(2,'0')}">${String(mi*5).padStart(2,'0')}</option>`).join('');
+  const [ph0, pm0] = (tm.planned_slot || '').split(':');
+  const topic = tm.topic ? `　${_ktrEsc(tm.topic)}` : '';
+
+  area.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;margin:6px 0 4px;padding:10px;background:var(--bg);border-radius:var(--r-md)">
+    <div style="font-size:13px;color:var(--muted)">${_ktrEsc(tm.class_name)}　課程日 ${_ktrEsc(tm.session_date)}${topic}（堂次不能改，要換請取消登記後重新登記）</div>
+    <div style="font-size:14px">預約補課日期
+      <input type="date" class="buke-input ktr-edate" style="font-size:14px;margin-top:4px;width:100%" value="${_ktrEsc(tm.planned_date)}">
+    </div>
+    <div style="font-size:14px">預約補課時間
+      <div style="display:flex;align-items:center;gap:6px;margin-top:4px">
+        <select class="buke-select ktr-ehour" style="font-size:14px;flex:1"><option value="">時</option>${hourOpts}</select>
+        <span style="color:var(--muted)">:</span>
+        <select class="buke-select ktr-emin" style="font-size:14px;flex:1"><option value="">分</option>${minOpts}</select>
+      </div>
+    </div>
+    <label style="font-size:14px;display:flex;align-items:center;gap:8px"><input type="checkbox" class="ktr-eear"${tm.earphone ? ' checked' : ''} style="width:18px;height:18px"> 借用耳機</label>
+    <label style="font-size:14px">備註
+      <input class="buke-input ktr-enote" style="font-size:14px;margin-top:4px;width:100%" value="${_ktrEsc(tm.note)}">
+    </label>
+    <div style="display:flex;gap:8px">
+      <button type="button" class="buke-btn ktr-esave" style="font-size:13px;padding:4px 14px;min-height:30px">儲存</button>
+      <button type="button" class="buke-btn buke-btn-ghost ktr-ecancel" style="font-size:13px;padding:4px 14px;min-height:30px">取消</button>
+    </div>
+    <div class="ktr-emsg" style="font-size:13px"></div>
+  </div>`;
+
+  const hourSel = area.querySelector('.ktr-ehour');
+  const minSel  = area.querySelector('.ktr-emin');
+  const msgEl   = area.querySelector('.ktr-emsg');
+  if (ph0) hourSel.value = ph0;
+  if (pm0) minSel.value = pm0;
+
+  area.querySelector('.ktr-ecancel').addEventListener('click', () => { area.innerHTML = ''; });
+  area.querySelector('.ktr-esave').addEventListener('click', async () => {
+    const plannedDate = area.querySelector('.ktr-edate').value || '';
+    const h = hourSel.value, mi = minSel.value;
+    const plannedSlot = (h && mi) ? `${h}:${mi}` : '';
+    const earphone = area.querySelector('.ktr-eear').checked;
+    const note = area.querySelector('.ktr-enote').value.trim() || null;
+    const warn = txt => { msgEl.textContent = txt; msgEl.style.color = 'var(--danger-tx)'; };
+    if (!plannedDate || !plannedSlot) return warn('⚠ 請選擇預約日期與時間');
+    if (new Date(`${plannedDate}T${plannedSlot}:00`) < new Date()) return warn('⚠ 不能改到已過去的時間');
+    const btn = area.querySelector('.ktr-esave');
+    btn.disabled = true; msgEl.textContent = '儲存中…'; msgEl.style.color = 'var(--muted)';
+    try {
+      await onEdit(tm.training_makeup_id, plannedDate, plannedSlot, earphone, note);
+      msgEl.textContent = '✅ 已儲存'; msgEl.style.color = 'var(--ok-tx)';
+    } catch (e) {
+      warn(`❌ ${e.message}`);
+      btn.disabled = false;
+    }
+  });
+}
+
 if (typeof window !== 'undefined') {
-  window.KioskTrainingRender = { renderTrainingRegisterForm };
+  window.KioskTrainingRender = { renderTrainingRegisterForm, toggleTrainingMakeupEditForm };
 }

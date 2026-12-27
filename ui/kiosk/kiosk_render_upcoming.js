@@ -78,8 +78,11 @@ function renderUpcomingTransfers(containerEl, transfers, days) {
 // onEdit(makeupId, sessionRef, earphone, plannedDate, plannedSlot, note)：2026-08-13 新增。
 // 緣由：這裡其實是義工最常拿來找「不是今天」的補課登記的地方（照日期分組瀏覽，比用學員
 // 編號查詢更直覺），原本每一列純文字、完全沒有編輯入口。只給「補課」列加編輯按鈕，
-// 「培訓補課」走的是另一支表（training_makeups），不是 kiosk_edit_makeup 管的，先不處理。
-function renderUpcomingMakeups(containerEl, makeups, trainingMakeups, days, onEdit) {
+// 「培訓補課」走的是另一支表（training_makeups），不是 kiosk_edit_makeup 管的。
+// trainingCallbacks = {onEdit(trainingMakeupId, plannedDate, plannedSlot, earphone, note), onCancel(trainingMakeupId)}：
+// 2026-12-21 新增，培訓補課列也有「編輯」「取消登記」（後端 kiosk_edit/cancel_training_makeup）。
+function renderUpcomingMakeups(containerEl, makeups, trainingMakeups, days, onEdit, trainingCallbacks) {
+  const tcb = trainingCallbacks || {};
   if (!containerEl) return;
   const all = [...(makeups || []), ...(trainingMakeups || [])];
   if (!all.length) {
@@ -104,17 +107,22 @@ function renderUpcomingMakeups(containerEl, makeups, trainingMakeups, days, onEd
 
   containerEl.innerHTML = Array.from(groups.entries()).map(([date, rows]) => {
     const rowsHtml = rows.map(m => {
-      const canEdit = m.type === '補課' && m.makeup_id && onEdit;
+      const isTraining = m.type === '培訓補課' && m.training_makeup_id;
+      const canEdit = (m.type === '補課' && m.makeup_id && onEdit) || (isTraining && tcb.onEdit);
       const rowId = `kup-mk-${rowSeq++}`;
-      if (canEdit) rowRefs.set(rowId, m);
+      if (canEdit || isTraining) rowRefs.set(rowId, m);
       const editBtn = canEdit
         ? `<button type="button" class="buke-btn" data-kup-edit="${rowId}"
                    style="font-size:12px;padding:3px 10px;min-height:auto;margin-left:8px;
                           background:var(--makeup-tx);border-radius:var(--r-pill)">編輯</button>`
         : '';
+      const cancelBtn = isTraining && tcb.onCancel
+        ? `<button type="button" class="buke-btn buke-btn-ghost" data-kup-tcancel="${rowId}"
+                   style="font-size:12px;padding:3px 10px;min-height:auto;margin-left:6px;border-radius:var(--r-pill)">取消登記</button>`
+        : '';
       return `
         <div class="kiosk-listrow" id="${rowId}-row">
-          <strong>${m.member_name}</strong>・${m.class_name}${m.type === '培訓補課' ? '（培訓補課）' : ''}・預約時間 ${m.planned_slot || ''}・缺課日期 ${_kupMD(m.session_date)}${editBtn}
+          <strong>${m.member_name}</strong>・${m.class_name}${m.type === '培訓補課' ? '（培訓補課）' : ''}・預約時間 ${m.planned_slot || ''}・缺課日期 ${_kupMD(m.session_date)}${editBtn}${cancelBtn}
           <div id="${rowId}-edit"></div>
         </div>
       `;
@@ -128,7 +136,14 @@ function renderUpcomingMakeups(containerEl, makeups, trainingMakeups, days, onEd
     btn.addEventListener('click', () => {
       const rowId = btn.dataset.kupEdit;
       const m = rowRefs.get(rowId);
-      if (!m || !window.KioskRender) return;
+      if (!m) return;
+      if (m.type === '培訓補課') {
+        if (window.KioskTrainingRender) {
+          window.KioskTrainingRender.toggleTrainingMakeupEditForm(`${rowId}-edit`, m, tcb.onEdit);
+        }
+        return;
+      }
+      if (!window.KioskRender) return;
       window.KioskRender.toggleInlineMakeupEditForm(`${rowId}-edit`, m.class_name, {
         makeup_id:    m.makeup_id,
         session_ref:  m.session_ref,
@@ -138,6 +153,18 @@ function renderUpcomingMakeups(containerEl, makeups, trainingMakeups, days, onEd
         earphone:     m.earphone,
         note:         m.note,
       }, onEdit);
+    });
+  });
+
+  containerEl.querySelectorAll('[data-kup-tcancel]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const rowId = btn.dataset.kupTcancel;
+      const m = rowRefs.get(rowId);
+      const row = document.getElementById(`${rowId}-row`);
+      if (!m || !row || !window.KioskRender) return;
+      window.KioskRender.kioskInlineConfirm(row, `確定要取消 ${m.member_name} 這筆培訓補課登記嗎？`, async () => {
+        await tcb.onCancel(m.training_makeup_id);
+      });
     });
   });
 }
