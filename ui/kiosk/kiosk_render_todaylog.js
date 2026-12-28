@@ -50,24 +50,18 @@ function renderTodayLog(records, callbacks) {
         <td style="padding:8px">${r.attendance_id != null && onUndo
           ? `<button class="buke-btn buke-btn-ghost ktl-undo" data-idx="${i}" style="font-size:12px;padding:3px 10px;min-height:28px;white-space:nowrap">撤銷這筆</button>`
           : ''}</td>
-      </tr>
-      <tr class="ktl-confirm-row" data-idx="${i}" style="display:none"><td colspan="9" style="padding:0 8px 8px"></td></tr>`).join('')}
+      </tr>`).join('')}
     </tbody>
   </table>`;
 
   el.querySelectorAll('.ktl-undo').forEach(btn => {
     btn.addEventListener('click', () => {
       const r = records[Number(btn.dataset.idx)];
-      const confirmRow = el.querySelector(`.ktl-confirm-row[data-idx="${btn.dataset.idx}"]`);
-      confirmRow.style.display = '';
-      const cell = confirmRow.querySelector('td');
-      window.KioskRender.kioskInlineConfirm(cell,
-        `確定要撤銷 ${_ktlEsc(r.member_name)}（缺課日 ${_ktlEsc(r.session_date)}）這筆到場紀錄嗎？<br>` +
-        '會刪除這筆到場紀錄；若這堂補課已標完成（且這筆是最後一次到場），會一併改回待補課、出缺勤還原。',
-        async () => { await onUndo(r.attendance_id); });
-      // 按「取消」時把確認列收起來
-      const cancel = cell.querySelector('.ic-cancel');
-      if (cancel) cancel.addEventListener('click', () => { confirmRow.style.display = 'none'; });
+      window.KioskRender.kioskInlineConfirm(null, '要撤銷這筆到場紀錄嗎？',
+        async () => { await onUndo(r.attendance_id); },
+        { html: `${_ktlEsc(r.member_name)}（缺課日 ${_ktlEsc(r.session_date)}）<br>` +
+            '會刪除這筆到場紀錄；若這堂補課已標完成（且這筆是最後一次到場），會一併改回待補課、出缺勤還原。',
+          okText: '是，撤銷這筆', noText: '不撤銷，回上一頁' });
     });
   });
 }

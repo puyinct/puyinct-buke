@@ -5,12 +5,13 @@
 
 // ── 今日調班清單 ──────────────────────────────────────────────────
 // callbacks = {onAttend, onEditNote, onReset, onCancel}
-function renderTransfers(transfers, callbacks) {
+// dayText：清單是哪一天的（'今日' 或 '12 月 11 日'），下面兩支清單相同
+function renderTransfers(transfers, callbacks, dayText = '今日') {
   const { onAttend, onEditNote, onReset, onCancel } = callbacks || {};
   const el = document.getElementById('kiosk-transfers');
   if (!el) return;
   if (!transfers.length) {
-    el.innerHTML = '<p class="buke-empty">今日無日↔夜間調班補課名單。</p>'; return;
+    el.innerHTML = '<p class="buke-empty">' + dayText + '沒有「日↔夜間調班補課」名單。</p>'; return;
   }
   el.innerHTML = transfers.map((t, i) => {
     const canAttend = t.status === '已登記';
@@ -66,7 +67,11 @@ function renderTransfers(transfers, callbacks) {
     btn.addEventListener('click', async () => {
       const i   = Number(btn.dataset.resetTransfer);
       const msg = document.getElementById(`tr-attend-msg-${i}`);
-      const ok = confirm('確定要重設為已登記嗎？已重設，但原班出勤紀錄不會自動復原，如需要請自行到學員總表核對。');
+      const ok = await window.EasyConfirm.ask({
+        title: '要重設為「已登記」嗎？',
+        html: `${window.EasyConfirm.esc(transfers[i].member_name)}<br>原班的出勤紀錄不會自動復原，如需要請到學員總表核對。`,
+        okText: '是，重設為已登記', noText: '不要重設，回上一頁',
+      });
       if (!ok) return;
       btn.disabled = true; msg.textContent = '處理中…';
       try {
@@ -83,7 +88,11 @@ function renderTransfers(transfers, callbacks) {
     btn.addEventListener('click', async () => {
       const i   = Number(btn.dataset.cancelTransfer);
       const msg = document.getElementById(`tr-attend-msg-${i}`);
-      const ok = confirm(`確定要取消 ${transfers[i].member_name} 這筆日↔夜間調班補課登記嗎？`);
+      const ok = await window.EasyConfirm.ask({
+        title: '要取消這筆調班補課嗎？',
+        html: window.EasyConfirm.esc(transfers[i].member_name),
+        okText: '是，取消這筆登記', noText: '不取消，回上一頁',
+      });
       if (!ok) return;
       btn.disabled = true; msg.textContent = '處理中…';
       try {
@@ -161,40 +170,30 @@ function updateMachineOptions(machineStatus) {
   });
 }
 
-// ── 畫面內確認框（取代瀏覽器原生 confirm()；2026-07-23 新增，起因：義工按取消登記時
+// ── 確認視窗（取代瀏覽器原生 confirm()；2026-07-23 新增，起因：義工按取消登記時
 // confirm() 彈窗按太快漏按確定，資料其實沒刪掉但畫面清單還在，義工誤以為取消成功。
 // 比照 ui/admin/panel_makeup_overview.js 的 inlineConfirm，掛在傳入的容器內顯示確定/取消。
-function kioskInlineConfirm(container, msg, onOk) {
-  let area = container.querySelector('.ic-area');
-  if (!area) {
-    area = document.createElement('div');
-    area.className = 'ic-area';
-    area.style.cssText = 'margin-top:8px;padding:10px;background:var(--bg);border-radius:var(--r-md)';
-    container.appendChild(area);
-  }
-  area.innerHTML = `<p style="font-size:14px;margin-bottom:8px">${msg}</p>
-    <div style="display:flex;gap:8px">
-      <button class="buke-btn ic-ok" style="font-size:13px;padding:4px 12px;min-height:30px">確定</button>
-      <button class="buke-btn buke-btn-ghost ic-cancel" style="font-size:13px;padding:4px 12px;min-height:30px">取消</button>
-    </div>
-    <div class="ic-result" style="font-size:13px;margin-top:6px"></div>`;
-  area.querySelector('.ic-ok').onclick = async () => {
-    try { await onOk(); } catch (e) { area.querySelector('.ic-result').textContent = `❌ ${e.message}`; return; }
-    area.innerHTML = '';
-  };
-  area.querySelector('.ic-cancel').onclick = () => { area.innerHTML = ''; };
+function kioskInlineConfirm(container, msg, onOk, opts) {
+  // 2026-12-28：改成畫面正中央的大視窗（ui/easy_confirm.js）。container 只為相容舊呼叫保留，不再使用。
+  // msg／opts.html 會當網頁內容顯示；按鈕文字要寫清楚做什麼，不要只寫「確定／取消」。
+  const { html, okText, noText } = opts || {};
+  return window.EasyConfirm.ask({
+    title: msg, html, onOk,
+    okText: okText || '是，取消這筆登記',
+    noText: noText || '不取消，回上一頁',
+  });
 }
 
 // ── 今日補課清單 ──────────────────────────────────────────────────
 // callbacks = {onAttend, onDepart, onComplete, onEdit, lookupMember, onCancelAttend, onCancelReg}
 // machineStatus = [{machine_number, member_name}]（今天目前使用中的機台，供下拉選單提示）
 // machineCount = 機台總數（來自 settings.video_machine_count，見 kiosk.js）
-function renderMakeups(makeups, callbacks, machineStatus, machineCount) {
+function renderMakeups(makeups, callbacks, machineStatus, machineCount, dayText = '今日') {
   const { onAttend, onDepart, onComplete, onEdit, lookupMember, onCancelAttend, onCancelReg } = callbacks || {};
   const el = document.getElementById('kiosk-makeups');
   if (!el) return;
   if (!makeups.length) {
-    el.innerHTML = '<p class="buke-empty">今日無補課名單。</p>'; return;
+    el.innerHTML = '<p class="buke-empty">' + dayText + '沒有補課名單。</p>'; return;
   }
   el.innerHTML = makeups.map((m, i) => {
     const overdue = !!m.is_overdue;
@@ -334,10 +333,10 @@ function renderMakeups(makeups, callbacks, machineStatus, machineCount) {
     btn.addEventListener('click', () => {
       const i    = Number(btn.dataset.cancelregMakeup);
       const card = btn.closest('.buke-card');
-      kioskInlineConfirm(card, `確定要取消 ${makeups[i].member_name} 這筆補課登記嗎？`, async () => {
+      kioskInlineConfirm(card, '要取消這筆補課嗎？', async () => {
         await onCancelReg(makeups[i].makeup_id);
         card.style.display = 'none';
-      });
+      }, { html: `${window.EasyConfirm.esc(makeups[i].member_name)}<br>缺課日 ${window.EasyConfirm.esc(makeups[i].session_date)}` });
     });
   });
 }
@@ -358,12 +357,12 @@ function toggleEditMakeupForm(areaId, m, onEdit, lookupMember) {
     <div style="font-size:14px">缺課堂次
       <select class="buke-select f-esess" style="font-size:14px;width:100%;margin-top:4px"><option value="">載入中…</option></select>
     </div>
-    <label style="font-size:14px;display:flex;align-items:center;gap:8px"><input type="checkbox" class="f-eear"${m.earphone ? ' checked' : ''} style="width:18px;height:18px"> 借用耳機</label>
+    <label class="buke-check" style="max-width:440px"><input type="checkbox" class="f-eear"${m.earphone ? ' checked' : ''}> 要借耳機</label>
     <div style="font-size:14px">預約補課日期
-      <input type="date" class="buke-input f-edate" style="font-size:14px;margin-top:4px;width:100%" value="${m.planned_date || ''}">
+      <input type="date" class="buke-input f-edate" value="${m.planned_date || ''}">
     </div>
     <div style="font-size:14px">預約補課時間
-      <div style="display:flex;align-items:center;gap:6px;margin-top:4px">
+      <div class="buke-time" style="margin-top:4px">
         <select class="buke-select f-ehour" style="font-size:14px;flex:1"><option value="">時</option>${hourOpts}</select>
         <span style="color:var(--muted)">:</span>
         <select class="buke-select f-emin" style="font-size:14px;flex:1"><option value="">分</option>${minOpts}</select>
@@ -456,12 +455,12 @@ function toggleInlineMakeupEditForm(areaId, className, a, onEdit) {
 
   area.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;margin:6px 0 4px;padding:10px;background:var(--bg);border-radius:var(--r-md)">
     <div style="font-size:13px;color:var(--muted)">${className}　${a.date}</div>
-    <label style="font-size:14px;display:flex;align-items:center;gap:8px"><input type="checkbox" class="f-eear2"${a.earphone ? ' checked' : ''} style="width:18px;height:18px"> 借用耳機</label>
+    <label class="buke-check" style="max-width:440px"><input type="checkbox" class="f-eear2"${a.earphone ? ' checked' : ''}> 要借耳機</label>
     <div style="font-size:14px">預約補課日期
-      <input type="date" class="buke-input f-edate2" style="font-size:14px;margin-top:4px;width:100%" value="${a.planned_date || ''}">
+      <input type="date" class="buke-input f-edate2" value="${a.planned_date || ''}">
     </div>
     <div style="font-size:14px">預約補課時間
-      <div style="display:flex;align-items:center;gap:6px;margin-top:4px">
+      <div class="buke-time" style="margin-top:4px">
         <select class="buke-select f-ehour2" style="font-size:14px;flex:1"><option value="">時</option>${hourOpts}</select>
         <span style="color:var(--muted)">:</span>
         <select class="buke-select f-emin2" style="font-size:14px;flex:1"><option value="">分</option>${minOpts}</select>
@@ -536,48 +535,48 @@ function renderMakeupRegisterForm(containerId, member, classes, todayStr, onSubm
     <div class="row"><span class="name">${member.name}</span><span class="meta">${member.class_name}</span></div>
     <form id="mk-reg-form" style="margin-top:12px;display:flex;flex-direction:column;gap:10px">
       <div>
-        <div style="font-size:14px;margin-bottom:4px">班別 <span style="color:var(--danger-tx)">*</span></div>
+        <div style="font-size:18px;font-weight:500;margin-bottom:6px">班別 <span style="color:var(--danger-tx)">*</span></div>
         <select name="mk_class" class="buke-select" style="width:100%">
           <option value="">請選擇班別</option>${classOpts}
         </select>
-        <div id="mk-reg-class-warn" style="font-size:13px;color:var(--danger-tx);display:none;margin-top:2px"></div>
+        <div id="mk-reg-class-warn" style="font-size:16px;color:var(--danger-tx);display:none;margin-top:2px"></div>
       </div>
       <div>
-        <div style="font-size:14px;margin-bottom:4px">缺課日期（可複選連補） <span style="color:var(--danger-tx)">*</span></div>
+        <div style="font-size:18px;font-weight:500;margin-bottom:6px">缺課日期（可複選連補） <span style="color:var(--danger-tx)">*</span></div>
         <div id="mk-reg-sessions" style="display:flex;flex-direction:column;gap:6px">
           <span style="color:var(--muted);font-size:14px">請先選擇班別</span>
         </div>
-        <div id="mk-reg-session-warn" style="font-size:13px;color:var(--danger-tx);display:none;margin-top:2px"></div>
+        <div id="mk-reg-session-warn" style="font-size:16px;color:var(--danger-tx);display:none;margin-top:2px"></div>
       </div>
       <div>
-        <div style="font-size:14px;margin-bottom:4px">借用耳機 <span style="color:var(--danger-tx)">*</span></div>
-        <div style="display:flex;gap:16px">
-          <label style="font-size:14px;display:flex;align-items:center;gap:4px;cursor:pointer"><input type="radio" name="earphone" value="true"> 借用</label>
-          <label style="font-size:14px;display:flex;align-items:center;gap:4px;cursor:pointer"><input type="radio" name="earphone" value="false"> 不借用</label>
+        <div style="font-size:18px;font-weight:500;margin-bottom:6px">借用耳機 <span style="color:var(--danger-tx)">*</span></div>
+        <div class="buke-choices">
+          <label class="buke-choice"><input type="radio" name="earphone" value="true"><span>要借耳機</span></label>
+          <label class="buke-choice"><input type="radio" name="earphone" value="false"><span>不用借</span></label>
         </div>
-        <div id="mk-reg-ear-warn" style="font-size:13px;color:var(--danger-tx);display:none;margin-top:2px"></div>
+        <div id="mk-reg-ear-warn" style="font-size:16px;color:var(--danger-tx);display:none;margin-top:2px"></div>
       </div>
       <div>
-        <div style="font-size:14px;margin-bottom:4px">預約日期 <span style="color:var(--danger-tx)">*</span></div>
-        <input type="date" name="planned_date" id="mk-reg-date" class="buke-input" style="width:100%" value="${todayStr}">
-        <div id="mk-reg-date-warn" style="font-size:13px;color:var(--danger-tx);display:none;margin-top:2px"></div>
+        <div style="font-size:18px;font-weight:500;margin-bottom:6px">預約日期 <span style="color:var(--danger-tx)">*</span></div>
+        <input type="date" name="planned_date" id="mk-reg-date" class="buke-input" value="${todayStr}">
+        <div id="mk-reg-date-warn" style="font-size:16px;color:var(--danger-tx);display:none;margin-top:2px"></div>
       </div>
       <div>
-        <div style="font-size:14px;margin-bottom:4px">時間 <span style="color:var(--danger-tx)">*</span></div>
-        <div style="display:flex;align-items:center;gap:6px">
+        <div style="font-size:18px;font-weight:500;margin-bottom:6px">時間 <span style="color:var(--danger-tx)">*</span></div>
+        <div class="buke-time">
           <select name="planned_hour" class="buke-select" style="flex:1"><option value="">時</option>${hourOpts}</select>
           <span style="color:var(--muted)">:</span>
           <select name="planned_min" class="buke-select" style="flex:1"><option value="">分</option>${minOpts}</select>
         </div>
-        <div id="mk-reg-time-warn" style="font-size:13px;color:var(--danger-tx);display:none;margin-top:2px"></div>
+        <div id="mk-reg-time-warn" style="font-size:16px;color:var(--danger-tx);display:none;margin-top:2px"></div>
       </div>
       <div>
-        <div style="font-size:14px;margin-bottom:4px">備註（選填）</div>
+        <div style="font-size:18px;font-weight:500;margin-bottom:6px">備註（選填）</div>
         <input type="text" name="note" class="buke-input" style="width:100%" placeholder="例：請安排觀看">
       </div>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-        <button type="submit" class="buke-btn">登記補課</button>
-        <span id="mk-reg-msg" style="font-size:14px"></span>
+        <button type="submit" class="buke-btn" style="font-size:20px;min-height:56px;padding:10px 32px">登記補課</button>
+        <span id="mk-reg-msg" style="font-size:18px"></span>
       </div>
     </form>
   </div>`;
@@ -611,13 +610,13 @@ function renderMakeupRegisterForm(containerId, member, classes, todayStr, onSubm
       // 已登記且有 makeup_id 才給編輯按鈕（舊資料 kiosk_lookup_member 若沒回 makeup_id，維持原本純顯示）
       const editBtn = (disabled || halfDone) && a.makeup_id && onEdit
         ? `<button type="button" class="buke-btn" data-edit-abs="${idx}"
-                   style="font-size:12px;padding:3px 10px;min-height:auto;margin-left:6px;
+                   style="font-size:16px;padding:6px 16px;min-height:42px;margin-left:6px;
                           background:var(--makeup-tx);border-radius:var(--r-pill)">編輯</button>`
         : '';
       return `<div>
-        <label style="font-size:14px;display:flex;align-items:center;gap:6px;${disabled ? 'cursor:not-allowed;color:var(--muted)' : 'cursor:pointer'}">
+        <label class="buke-check${disabled ? ' off' : ''}">
           <input type="checkbox" class="mk-sess-cb" value="${a.session_ref}"${disabled ? ' disabled' : ''}
-                 data-label="${cls.class_name}${wk} ${a.date}" style="width:18px;height:18px">
+                 data-label="${cls.class_name}${wk} ${a.date}">
           <span style="flex:1">${cls.class_name}${wk} ${a.date}${hint}</span>${editBtn}
         </label>
         <div id="mk-edit-abs-${idx}"></div>
@@ -716,39 +715,39 @@ function renderTransferRegisterForm(containerId, member, classes, onSubmit) {
     <div class="row"><span class="name">${member.name}</span><span class="meta">${member.class_name}</span></div>
     <form id="tr-reg-form" style="margin-top:12px;display:flex;flex-direction:column;gap:10px">
       <div>
-        <div style="font-size:14px;margin-bottom:4px">哪一班要日↔夜間調班補課 <span style="color:var(--danger-tx)">*</span></div>
+        <div style="font-size:18px;font-weight:500;margin-bottom:6px">哪一班要日↔夜間調班補課 <span style="color:var(--danger-tx)">*</span></div>
         <select name="src_class" class="buke-select" style="width:100%">
           <option value="">請選擇班別</option>${classOpts}
         </select>
-        <div id="tr-reg-srcclass-warn" style="font-size:13px;color:var(--danger-tx);display:none;margin-top:2px"></div>
+        <div id="tr-reg-srcclass-warn" style="font-size:16px;color:var(--danger-tx);display:none;margin-top:2px"></div>
       </div>
       <div>
-        <div style="font-size:14px;margin-bottom:4px">哪一堂課 <span style="color:var(--danger-tx)">*</span></div>
+        <div style="font-size:18px;font-weight:500;margin-bottom:6px">哪一堂課 <span style="color:var(--danger-tx)">*</span></div>
         <select name="from_session" class="buke-select" style="width:100%" disabled>
           <option value="">請先選擇班別</option>
         </select>
-        <div id="tr-reg-from-warn" style="font-size:13px;color:var(--danger-tx);display:none;margin-top:2px"></div>
+        <div id="tr-reg-from-warn" style="font-size:16px;color:var(--danger-tx);display:none;margin-top:2px"></div>
       </div>
       <div>
-        <div style="font-size:14px;margin-bottom:4px">調去哪一班 <span style="color:var(--danger-tx)">*</span></div>
+        <div style="font-size:18px;font-weight:500;margin-bottom:6px">調去哪一班 <span style="color:var(--danger-tx)">*</span></div>
         <select name="to_class" class="buke-select" style="width:100%" disabled>
           <option value="">請先選擇班別</option>
         </select>
-        <div id="tr-reg-class-warn" style="font-size:13px;color:var(--danger-tx);display:none;margin-top:2px"></div>
+        <div id="tr-reg-class-warn" style="font-size:16px;color:var(--danger-tx);display:none;margin-top:2px"></div>
       </div>
       <div>
-        <div style="font-size:14px;margin-bottom:4px">去上課日期 <span style="color:var(--danger-tx)">*</span></div>
-        <input type="date" name="to_date" id="tr-reg-date" class="buke-input" style="width:100%">
+        <div style="font-size:18px;font-weight:500;margin-bottom:6px">去上課日期 <span style="color:var(--danger-tx)">*</span></div>
+        <input type="date" name="to_date" id="tr-reg-date" class="buke-input">
         <div id="tr-reg-date-auto" style="font-size:13px;color:var(--muted);display:none;margin-top:2px"></div>
-        <div id="tr-reg-date-warn" style="font-size:13px;color:var(--danger-tx);display:none;margin-top:2px"></div>
+        <div id="tr-reg-date-warn" style="font-size:16px;color:var(--danger-tx);display:none;margin-top:2px"></div>
       </div>
       <div>
-        <div style="font-size:14px;margin-bottom:4px">備註（選填）</div>
+        <div style="font-size:18px;font-weight:500;margin-bottom:6px">備註（選填）</div>
         <input type="text" name="note" class="buke-input" style="width:100%" placeholder="例：請安排觀看">
       </div>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-        <button type="submit" class="buke-btn">登記日↔夜間調班補課</button>
-        <span id="tr-reg-msg" style="font-size:14px"></span>
+        <button type="submit" class="buke-btn" style="font-size:20px;min-height:56px;padding:10px 32px">登記日↔夜間調班補課</button>
+        <span id="tr-reg-msg" style="font-size:18px"></span>
       </div>
     </form>
   </div>`;
@@ -820,13 +819,13 @@ function renderTransferRegisterForm(containerId, member, classes, onSubmit) {
 // 機台號碼跟影片補課共用同一個號碼池，所以 machineStatus/machineCount 直接沿用
 // kiosk.js 算好的同一份資料（見 loadDay 裡 computeMachineStatus 已經把兩邊到場紀錄併在一起）。
 // callbacks = {onAttend, onCancelAttend, onDepart, onComplete}
-function renderTrainingMakeupsToday(trainingMakeups, callbacks, machineStatus, machineCount) {
+function renderTrainingMakeupsToday(trainingMakeups, callbacks, machineStatus, machineCount, dayText = '今日') {
   // 2026-12-21：加 onEdit（改預約日期／時間／耳機／備註）、onCancelReg（取消登記，只限從沒到場過）
   const { onAttend, onCancelAttend, onDepart, onComplete, onEdit, onCancelReg } = callbacks || {};
   const el = document.getElementById('kiosk-training-makeups');
   if (!el) return;
   if (!trainingMakeups.length) {
-    el.innerHTML = '<p class="buke-empty">今日無培訓補課名單。</p>'; return;
+    el.innerHTML = '<p class="buke-empty">' + dayText + '沒有培訓補課名單。</p>'; return;
   }
   el.innerHTML = trainingMakeups.map((m, i) => {
     const attendCount = m.attend_count || 0;
@@ -919,10 +918,10 @@ function renderTrainingMakeupsToday(trainingMakeups, callbacks, machineStatus, m
     btn.addEventListener('click', () => {
       const i    = Number(btn.dataset.cancelregTraining);
       const card = btn.closest('.buke-card');
-      kioskInlineConfirm(card, `確定要取消 ${trainingMakeups[i].member_name} 這筆培訓補課登記嗎？`, async () => {
+      kioskInlineConfirm(card, '要取消這筆培訓補課嗎？', async () => {
         await onCancelReg(trainingMakeups[i].training_makeup_id);
         card.style.display = 'none';
-      });
+      }, { html: `${window.EasyConfirm.esc(trainingMakeups[i].member_name)}<br>課程日 ${window.EasyConfirm.esc(trainingMakeups[i].session_date)}` });
     });
   });
 

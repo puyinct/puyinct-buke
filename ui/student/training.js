@@ -43,22 +43,10 @@ async function renderTrainingTab(sb, memberDbId) {
           const cancelBtn = isPending ? `
             <div style="margin-top:8px">
               <button data-tr-cancel-toggle="${i}"
-                      style="font-size:13px;padding:4px 10px;border:1px solid var(--danger-tx);
+                      style="font-size:17px;min-height:48px;padding:8px 18px;border:1px solid var(--danger-tx);
                              color:var(--danger-tx);background:none;border-radius:var(--r-pill);cursor:pointer">
                 取消登記
               </button>
-              <div id="tr-cancel-${i}" style="display:none;margin-top:8px;padding:10px 12px;
-                   background:var(--bg);border:1px solid var(--danger-tx);border-radius:var(--r);font-size:14px">
-                確定要取消這筆培訓補課登記嗎？
-                <div style="display:flex;gap:8px;margin-top:8px">
-                  <button data-tr-cancel-ok="${i}" class="buke-btn buke-btn-danger"
-                          style="font-size:13px;padding:5px 14px">確定取消</button>
-                  <button data-tr-cancel-no="${i}"
-                          style="font-size:13px;padding:5px 14px;border:1px solid var(--line);
-                                 background:none;border-radius:var(--r-pill);cursor:pointer">不取消</button>
-                </div>
-                <span id="tr-cancel-msg-${i}" style="font-size:13px;color:var(--danger-tx);display:block;margin-top:6px"></span>
-              </div>
             </div>` : '';
           return `<div class="buke-card ${isPending ? 'warn' : 'pass'}" style="margin-bottom:10px">
             <div class="row">
@@ -92,48 +80,48 @@ async function renderTrainingTab(sb, memberDbId) {
       ? '<p class="buke-empty">目前後台尚無培訓班別，請待精舍設定後再試。</p>'
       : `<form id="training-reg-form" style="display:flex;flex-direction:column;gap:12px">
           <div>
-            <div style="font-size:15px;margin-bottom:6px">培訓班別 <span style="color:var(--danger-tx)">*</span></div>
+            <div style="font-size:18px;font-weight:500;margin-bottom:6px">培訓班別 <span style="color:var(--danger-tx)">*</span></div>
             <select name="training_class" class="buke-select" style="width:100%">
               <option value="">請選擇</option>${classOpts}
             </select>
-            <div id="tr-class-warn" style="font-size:13px;color:var(--danger-tx);display:none;margin-top:3px"></div>
+            <div id="tr-class-warn" style="font-size:16px;color:var(--danger-tx);display:none;margin-top:3px"></div>
           </div>
           <div>
-            <div style="font-size:15px;margin-bottom:6px">堂次日期／時間 <span style="color:var(--danger-tx)">*</span></div>
+            <div style="font-size:18px;font-weight:500;margin-bottom:6px">堂次日期／時間 <span style="color:var(--danger-tx)">*</span></div>
             <select name="training_session" class="buke-select" style="width:100%" disabled>
               <option value="">請先選擇培訓班別</option>
             </select>
-            <div id="tr-session-warn" style="font-size:13px;color:var(--danger-tx);display:none;margin-top:3px"></div>
+            <div id="tr-session-warn" style="font-size:16px;color:var(--danger-tx);display:none;margin-top:3px"></div>
           </div>
           ${noticeHtml}
           <div>
-            <div style="font-size:15px;margin-bottom:6px">預約補課日期 <span style="color:var(--danger-tx)">*</span></div>
+            <div style="font-size:18px;font-weight:500;margin-bottom:6px">預約補課日期 <span style="color:var(--danger-tx)">*</span></div>
             <input type="date" name="planned_date" class="buke-input" style="width:100%">
-            <div id="tr-date-warn" style="font-size:13px;color:var(--danger-tx);display:none;margin-top:3px"></div>
+            <div id="tr-date-warn" style="font-size:16px;color:var(--danger-tx);display:none;margin-top:3px"></div>
           </div>
           <div>
-            <div style="font-size:15px;margin-bottom:6px">預約時間 <span style="color:var(--danger-tx)">*</span></div>
-            <div style="display:flex;align-items:center;gap:6px">
+            <div style="font-size:18px;font-weight:500;margin-bottom:6px">預約時間 <span style="color:var(--danger-tx)">*</span></div>
+            <div class="buke-time">
               <select name="planned_hour" class="buke-select" style="flex:1"><option value="">時</option>${hourOpts}</select>
               <span style="color:var(--muted)">:</span>
               <select name="planned_min" class="buke-select" style="flex:1"><option value="">分</option>${minOpts}</select>
             </div>
-            <div id="tr-time-warn" style="font-size:13px;color:var(--danger-tx);display:none;margin-top:3px"></div>
+            <div id="tr-time-warn" style="font-size:16px;color:var(--danger-tx);display:none;margin-top:3px"></div>
           </div>
           <div>
-            <div style="font-size:15px;margin-bottom:6px">借用耳機 <span style="color:var(--danger-tx)">*</span></div>
-            <div style="display:flex;gap:20px">
-              <label style="font-size:15px;display:flex;align-items:center;gap:6px;cursor:pointer"><input type="radio" name="earphone" value="true"> 借用</label>
-              <label style="font-size:15px;display:flex;align-items:center;gap:6px;cursor:pointer"><input type="radio" name="earphone" value="false"> 不借用</label>
+            <div style="font-size:18px;font-weight:500;margin-bottom:6px">借用耳機 <span style="color:var(--danger-tx)">*</span></div>
+            <div class="buke-choices">
+              <label class="buke-choice"><input type="radio" name="earphone" value="true"><span>要借耳機</span></label>
+              <label class="buke-choice"><input type="radio" name="earphone" value="false"><span>不用借</span></label>
             </div>
-            <div id="tr-ear-warn" style="font-size:13px;color:var(--danger-tx);display:none;margin-top:3px"></div>
+            <div id="tr-ear-warn" style="font-size:16px;color:var(--danger-tx);display:none;margin-top:3px"></div>
           </div>
           <div>
-            <div style="font-size:15px;margin-bottom:6px">備註（選填）</div>
+            <div style="font-size:18px;font-weight:500;margin-bottom:6px">備註（選填）</div>
             <input type="text" name="note" class="buke-input" style="width:100%" placeholder="例：請安排觀看時間">
           </div>
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-            <button type="submit" class="buke-btn">送出</button>
+            <button type="submit" class="buke-btn" style="font-size:20px;min-height:56px;padding:10px 32px">送出</button>
             <span id="tr-reg-msg" style="font-size:15px"></span>
           </div>
         </form>`;
@@ -148,28 +136,18 @@ async function renderTrainingTab(sb, memberDbId) {
         ${formHtml}
       </div>`;
 
-    // ── 取消 inline confirm ────────────────────────────────────────
+    // ── 取消登記（畫面正中央的確認視窗，ui/easy_confirm.js）──────────
     el.querySelectorAll('[data-tr-cancel-toggle]').forEach(btn => {
       btn.addEventListener('click', () => {
-        const i = btn.dataset.trCancelToggle;
-        const d = document.getElementById(`tr-cancel-${i}`);
-        d.style.display = d.style.display === 'none' ? 'block' : 'none';
-      });
-    });
-    el.querySelectorAll('[data-tr-cancel-no]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.getElementById(`tr-cancel-${btn.dataset.trCancelNo}`).style.display = 'none';
-      });
-    });
-    el.querySelectorAll('[data-tr-cancel-ok]').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const i   = btn.dataset.trCancelOk;
-        const msg = document.getElementById(`tr-cancel-msg-${i}`);
-        const ref = myMakeups[parseInt(i, 10)]?.training_session_ref;
-        if (!ref) return;
-        btn.disabled = true; msg.textContent = '取消中…';
-        try { await cancelTrainingMakeup(sb, memberDbId, ref); await reload(); }
-        catch (e) { msg.textContent = `❌ ${e.message}`; btn.disabled = false; }
+        const mk = myMakeups[parseInt(btn.dataset.trCancelToggle, 10)];
+        if (!mk?.training_session_ref) return;
+        const esc = window.EasyConfirm.esc;
+        window.EasyConfirm.ask({
+          title: '要取消這筆培訓補課嗎？',
+          html: `${esc(mk.class_name)}<br>課程日 ${esc(mk.session_date)}`,
+          okText: '是，取消這筆補課', noText: '不取消，回上一頁',
+          onOk: async () => { await cancelTrainingMakeup(sb, memberDbId, mk.training_session_ref); await reload(); },
+        });
       });
     });
 

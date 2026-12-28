@@ -1,4 +1,4 @@
-// 職責：zenclass 報到資料同步的共用核心（後台「立即同步」與義工櫃台「同步這天報到」共用）
+// 職責：zenclass 報到資料同步的共用核心（後台「立即同步」與義工櫃台「同步禪修班出勤資料」共用）
 //   邏輯搬自已移除的 grabber/bookmarklet_quick.js 與 bookmarklet.js，行為不變：
 //   取官方 class_attend_records → 略過已退班 → 組 p_class／p_records → ingest_kiosk_attendance。
 //   MANUAL- 佔位班先用 class_date_infos 比對班名，呼叫 auto_bind_class_id 自動綁定真代碼。

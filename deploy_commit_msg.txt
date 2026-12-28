@@ -1,10 +1,7 @@
-稽核比對：可一次把勾選的改成官方標記、可依人名排序
+移交手冊：櫃台同步按鈕的新名稱與用法，新增 12/28 Word 版
 
-- 新增 domain/zenclass_audit_fix.js（判斷、排序、寫入前核對、逐筆寫入）與測試
-- 新增 ui/admin/panel_zen_audit_fix.js（確認清單；補課登記一律保留，改完列出名單提醒查看）
-- panel_zen_audit.js：勾選框、全選、排序方式；出席變缺席的項目紅字提醒，全選不勾
-- 寫入沿用 admin_edit_attendance_mark／admin_add_attendance_mark，會留修改紀錄；資料庫不用改
-- db_version_check.test.js：改成跟著 db_required.js 的號碼
-- 移交手冊 10.2 同步更新
+- 「同步這天報到」改寫為「同步禪修班出勤資料」（先在視窗選日期再確認）
+- 新增 2026_補課系統移交手冊_20261228.docx，舊版保留
+- 程式與資料庫沒有變動
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>

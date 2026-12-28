@@ -189,11 +189,16 @@
   <div style="background:var(--surface);border-bottom:1px solid var(--line);
               padding:10px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
     <span style="font-size:15px;color:var(--muted)">義工：<strong id="staff-name"></strong></span>
-    <label style="font-size:14px;color:var(--muted);display:flex;align-items:center;gap:6px;margin-left:auto">
-      日期：<input type="date" id="date-picker" class="buke-input" style="width:160px">
-    </label>
-    <button id="btn-zen-sync" class="buke-btn buke-btn-ghost" style="font-size:14px;padding:6px 12px">同步這天報到</button>
+    <strong id="kiosk-today" style="font-size:20px;color:var(--header);margin-left:auto"></strong>
+    <button id="btn-zen-sync" class="buke-btn buke-btn-ghost" style="font-size:14px;padding:6px 12px">同步禪修班出勤資料</button>
     <span id="zen-sync-note" style="font-size:14px;color:var(--muted)"></span>
+  </div>
+  <!-- 畫面沒辦法更新時才出現，平常不顯示（kiosk.js showRefreshStatus） -->
+  <div id="kiosk-refresh-note" role="alert" hidden style="background:var(--danger-bg);color:var(--danger-tx);font-size:18px;font-weight:600;text-align:center;padding:12px 16px"></div>
+  <!-- 正在看別的日期時才出現，往下捲也看得到（kiosk.js showDay） -->
+  <div id="kiosk-other-day" role="status" hidden style="position:sticky;top:0;z-index:40;background:var(--warn-bg);color:var(--warn-tx);border-bottom:2px solid var(--warn-bar);padding:10px 16px;text-align:center">
+    <span id="kiosk-other-day-text" style="font-size:19px;font-weight:600;margin-right:14px"></span>
+    <button id="btn-back-today" type="button" class="buke-btn" style="font-size:18px;min-height:48px;padding:8px 22px">回到今天</button>
   </div>
 
   <div class="buke-wrap">
@@ -247,7 +252,7 @@
     <!-- 今日調班 -->
     <div class="kiosk-section">
       <div class="kiosk-section-title kiosk-collapse-toggle" data-collapse-target="kiosk-transfers">
-        <span class="kiosk-collapse-arrow">▼</span> 今日日↔夜間調班補課
+        <span class="kiosk-collapse-arrow">▼</span> <span id="kiosk-title-transfers">今日日↔夜間調班補課</span>
       </div>
       <div id="kiosk-transfers"></div>
     </div>
@@ -255,14 +260,14 @@
     <!-- 今日補課 -->
     <div class="kiosk-section">
       <div class="kiosk-section-title kiosk-collapse-toggle" data-collapse-target="kiosk-makeups">
-        <span class="kiosk-collapse-arrow">▼</span> 今日補課
+        <span class="kiosk-collapse-arrow">▼</span> <span id="kiosk-title-makeups">今日補課</span>
       </div>
       <div id="kiosk-makeups"></div>
     </div>
 
     <!-- 今日培訓補課（2026-12-21 移到今日補課下方、未來調班上方） -->
     <div class="kiosk-section">
-      <div class="kiosk-section-title">今日培訓補課</div>
+      <div class="kiosk-section-title" id="kiosk-title-training">今日培訓補課</div>
       <div id="kiosk-training-makeups"></div>
     </div>
 
@@ -310,12 +315,20 @@
       </div>
     </div>
 
+    <!-- 偶爾才用：查過去的培訓補課、補按漏掉的到場紀錄 -->
+    <div style="text-align:center;margin:24px 0 8px">
+      <button id="btn-other-day" type="button" class="buke-btn buke-btn-ghost" style="font-size:15px;padding:8px 18px">查看其他日期</button>
+    </div>
+
   </div><!-- /.buke-wrap -->
 </div><!-- /#dashboard-section -->
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="../../config/config.js" onerror="document.getElementById('login-err').textContent='設定檔載入失敗'"></script>
 <script src="../role_labels.js"></script>
+<script src="../easy_date.js"></script>
+<script src="../easy_confirm.js"></script>
+<script src="kiosk_pick_day.js"></script>
 <script src="kiosk_render.js"></script>
 <script src="kiosk_render_training.js"></script>
 <script src="kiosk_render_upcoming.js"></script>
@@ -324,6 +337,7 @@
 <script src="kiosk_alerts.js"></script>
 <script src="../../domain/zenclass_sync.js"></script>
 <script src="kiosk_zen_sync.js"></script>
+<script src="kiosk_refresh.js"></script>
 <script src="kiosk.js"></script>
 </body>
 </html>

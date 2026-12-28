@@ -14,6 +14,12 @@ function _dayStr(dateStr) {
   return ['週日','週一','週二','週三','週四','週五','週六'][new Date(y, m-1, d).getDay()];
 }
 
+// 預約的日期時間已經過去 → 回提醒文字，否則 null（2026-12-28，跟櫃台、培訓補課同一種判斷）
+function _checkPast(dateStr, timeStr) {
+  if (!dateStr || !timeStr) return null;
+  return new Date(`${dateStr}T${timeStr}:00`) < new Date() ? '這個時間已經過了，請選晚一點的時間' : null;
+}
+
 // 檢查預約時間是否在開放窗口內；slots 為空 → 不擋，回 null
 function _checkWindow(dateStr, timeStr, slots) {
   if (!slots || !slots.length || !dateStr || !timeStr) return null;
@@ -117,6 +123,9 @@ function renderAbsences(absences, makeups, rules, onSubmit, onCancel, className)
 
   const makeupMap = new Map((makeups || []).map(m => [m.session_ref, m]));
   const slots     = Array.isArray(rules.time_slots) ? rules.time_slots : [];
+  // 2026-12-28：最早可選日＝「最早可補日」與「今天」較晚的那天，過去的日子變灰不能選
+  const today     = new Date().toLocaleDateString('sv-SE');
+  const minDate   = row => (row.earliest_date && row.earliest_date > today ? row.earliest_date : today);
 
   const noticeHtml = rules.notice
     ? `<div style="background:var(--warn-bg,#fffbea);border:1px solid var(--warn-bd,#f5c842);
@@ -151,43 +160,30 @@ function renderAbsences(absences, makeups, rules, onSubmit, onCancel, className)
       const cancelBtn = canReschedule
         ? `<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px">
              ${canCancel ? `<button data-cancel-toggle="${i}"
-                     style="font-size:13px;padding:4px 10px;border:1px solid var(--danger-tx);
+                     style="font-size:17px;min-height:48px;padding:8px 18px;border:1px solid var(--danger-tx);
                             color:var(--danger-tx);background:none;border-radius:var(--r-pill);cursor:pointer">
                取消登記
              </button>` : ''}
              <button data-reschedule-toggle="${i}"
-                     style="font-size:13px;padding:4px 10px;border:1px solid var(--header);
+                     style="font-size:17px;min-height:48px;padding:8px 18px;border:1px solid var(--header);
                             color:var(--header);background:none;border-radius:var(--r-pill);cursor:pointer">
                重新預約補課時間
              </button>
            </div>
-           ${canCancel ? `<div id="cancel-confirm-${i}" style="display:none;margin-top:8px;
-                padding:10px 12px;background:var(--bg);border:1px solid var(--danger-tx);
-                border-radius:var(--r);font-size:14px">
-             確定要取消這筆補課登記嗎？
-             <div style="display:flex;gap:8px;margin-top:8px">
-               <button data-cancel-ok="${i}" class="buke-btn buke-btn-danger"
-                       style="font-size:13px;padding:5px 14px">確定取消</button>
-               <button data-cancel-no="${i}"
-                       style="font-size:13px;padding:5px 14px;border:1px solid var(--line);
-                              background:none;border-radius:var(--r-pill);cursor:pointer">不取消</button>
-             </div>
-             <span id="cancel-msg-${i}" style="font-size:13px;color:var(--danger-tx);display:block;margin-top:6px"></span>
-           </div>` : ''}
            <div id="reschedule-form-${i}" style="display:none;margin-top:12px">
              ${noticeHtml}
              <form class="makeup-form" data-session="${row.session_id}" data-idx="${i}"
                    style="display:flex;flex-direction:column;gap:10px">
                <div>
-                 <div style="font-size:15px;margin-bottom:6px">預定補課日期 <span style="color:var(--danger-tx)">*</span></div>
+                 <div style="font-size:18px;font-weight:500;margin-bottom:6px">預定補課日期 <span style="color:var(--danger-tx)">*</span></div>
                  <input type="date" name="planned_date" class="buke-input" style="width:100%"
-                        min="${row.earliest_date}" max="${row.deadline_date}"
+                        min="${minDate(row)}" max="${row.deadline_date}"
                         value="${mk.planned_date || ''}">
-                 <div id="date-warn-${i}" style="font-size:13px;color:var(--danger-tx);display:none;margin-top:3px"></div>
+                 <div id="date-warn-${i}" style="font-size:16px;color:var(--danger-tx);display:none;margin-top:3px"></div>
                </div>
                <div>
-                 <div style="font-size:15px;margin-bottom:6px">預約時間 <span style="color:var(--danger-tx)">*</span></div>
-                 <div style="display:flex;align-items:center;gap:6px">
+                 <div style="font-size:18px;font-weight:500;margin-bottom:6px">預約時間 <span style="color:var(--danger-tx)">*</span></div>
+                 <div class="buke-time">
                    <select name="planned_hour" class="buke-select" style="flex:1">
                      <option value="">時</option>
                      ${Array.from({length:24},(_,h)=>`<option value="${String(h).padStart(2,'0')}"${mk.planned_slot && mk.planned_slot.startsWith(String(h).padStart(2,'0')) ? ' selected' : ''}>${String(h).padStart(2,'0')}</option>`).join('')}
@@ -198,22 +194,18 @@ function renderAbsences(absences, makeups, rules, onSubmit, onCancel, className)
                      ${Array.from({length:12},(_,m2)=>`<option value="${String(m2*5).padStart(2,'0')}"${mk.planned_slot && mk.planned_slot.endsWith(':'+String(m2*5).padStart(2,'0')) ? ' selected' : ''}>${String(m2*5).padStart(2,'0')}</option>`).join('')}
                    </select>
                  </div>
-                 <div id="time-warn-${i}" style="font-size:13px;color:var(--danger-tx);display:none;margin-top:3px"></div>
+                 <div id="time-warn-${i}" style="font-size:16px;color:var(--danger-tx);display:none;margin-top:3px"></div>
                </div>
                <div>
-                 <div style="font-size:15px;margin-bottom:6px">借用耳機 <span style="color:var(--danger-tx)">*</span></div>
-                 <div style="display:flex;gap:20px">
-                   <label style="display:flex;align-items:center;gap:6px;font-size:15px;cursor:pointer">
-                     <input type="radio" name="earphone-${i}" value="true"${mk.earphone ? ' checked' : ''}> 借用
-                   </label>
-                   <label style="display:flex;align-items:center;gap:6px;font-size:15px;cursor:pointer">
-                     <input type="radio" name="earphone-${i}" value="false"${mk.earphone === false ? ' checked' : ''}> 不借用
-                   </label>
+                 <div style="font-size:18px;font-weight:500;margin-bottom:6px">借用耳機 <span style="color:var(--danger-tx)">*</span></div>
+                 <div class="buke-choices">
+                   <label class="buke-choice"><input type="radio" name="earphone-${i}" value="true"${mk.earphone ? ' checked' : ''}><span>要借耳機</span></label>
+                   <label class="buke-choice"><input type="radio" name="earphone-${i}" value="false"${mk.earphone === false ? ' checked' : ''}><span>不用借</span></label>
                  </div>
-                 <div id="ear-warn-${i}" style="font-size:13px;color:var(--danger-tx);display:none;margin-top:3px"></div>
+                 <div id="ear-warn-${i}" style="font-size:16px;color:var(--danger-tx);display:none;margin-top:3px"></div>
                </div>
                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-                 <button type="submit" class="buke-btn">送出</button>
+                 <button type="submit" class="buke-btn" style="font-size:20px;min-height:56px;padding:10px 32px">送出</button>
                  <span class="form-msg" id="msg-${i}" style="font-size:15px"></span>
                </div>
              </form>
@@ -237,7 +229,7 @@ function renderAbsences(absences, makeups, rules, onSubmit, onCancel, className)
       </div>
       <div class="detail">最早可補：${row.earliest_date}</div>
       <div style="margin-top:8px">
-        <button class="buke-btn" style="font-size:14px;padding:6px 14px"
+        <button class="buke-btn" style="font-size:18px;min-height:50px;padding:8px 22px"
                 data-toggle-form="${i}">登記補課</button>
       </div>
       <div id="form-${i}" style="display:none;margin-top:12px">
@@ -246,16 +238,16 @@ function renderAbsences(absences, makeups, rules, onSubmit, onCancel, className)
               style="display:flex;flex-direction:column;gap:10px">
 
           <div>
-            <div style="font-size:15px;margin-bottom:6px">預定補課日期 <span style="color:var(--danger-tx)">*</span></div>
+            <div style="font-size:18px;font-weight:500;margin-bottom:6px">預定補課日期 <span style="color:var(--danger-tx)">*</span></div>
             <input type="date" name="planned_date" class="buke-input"
                    style="width:100%"
-                   min="${row.earliest_date}" max="${row.deadline_date}">
-            <div id="date-warn-${i}" style="font-size:13px;color:var(--danger-tx);display:none;margin-top:3px"></div>
+                   min="${minDate(row)}" max="${row.deadline_date}">
+            <div id="date-warn-${i}" style="font-size:16px;color:var(--danger-tx);display:none;margin-top:3px"></div>
           </div>
 
           <div>
-            <div style="font-size:15px;margin-bottom:6px">預約時間 <span style="color:var(--danger-tx)">*</span></div>
-            <div style="display:flex;align-items:center;gap:6px">
+            <div style="font-size:18px;font-weight:500;margin-bottom:6px">預約時間 <span style="color:var(--danger-tx)">*</span></div>
+            <div class="buke-time">
               <select name="planned_hour" class="buke-select" style="flex:1">
                 <option value="">時</option>
                 ${Array.from({length:24},(_,h)=>`<option value="${String(h).padStart(2,'0')}">${String(h).padStart(2,'0')}</option>`).join('')}
@@ -266,24 +258,20 @@ function renderAbsences(absences, makeups, rules, onSubmit, onCancel, className)
                 ${Array.from({length:12},(_,m)=>`<option value="${String(m*5).padStart(2,'0')}">${String(m*5).padStart(2,'0')}</option>`).join('')}
               </select>
             </div>
-            <div id="time-warn-${i}" style="font-size:13px;color:var(--danger-tx);display:none;margin-top:3px"></div>
+            <div id="time-warn-${i}" style="font-size:16px;color:var(--danger-tx);display:none;margin-top:3px"></div>
           </div>
 
           <div>
-            <div style="font-size:15px;margin-bottom:6px">借用耳機 <span style="color:var(--danger-tx)">*</span></div>
-            <div style="display:flex;gap:20px">
-              <label style="display:flex;align-items:center;gap:6px;font-size:15px;cursor:pointer">
-                <input type="radio" name="earphone-${i}" value="true"> 借用
-              </label>
-              <label style="display:flex;align-items:center;gap:6px;font-size:15px;cursor:pointer">
-                <input type="radio" name="earphone-${i}" value="false"> 不借用
-              </label>
+            <div style="font-size:18px;font-weight:500;margin-bottom:6px">借用耳機 <span style="color:var(--danger-tx)">*</span></div>
+            <div class="buke-choices">
+              <label class="buke-choice"><input type="radio" name="earphone-${i}" value="true"><span>要借耳機</span></label>
+              <label class="buke-choice"><input type="radio" name="earphone-${i}" value="false"><span>不用借</span></label>
             </div>
-            <div id="ear-warn-${i}" style="font-size:13px;color:var(--danger-tx);display:none;margin-top:3px"></div>
+            <div id="ear-warn-${i}" style="font-size:16px;color:var(--danger-tx);display:none;margin-top:3px"></div>
           </div>
 
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-            <button type="submit" class="buke-btn">送出</button>
+            <button type="submit" class="buke-btn" style="font-size:20px;min-height:56px;padding:10px 32px">送出</button>
             <span class="form-msg" id="msg-${i}" style="font-size:15px"></span>
           </div>
         </form>
@@ -315,34 +303,19 @@ function renderAbsences(absences, makeups, rules, onSubmit, onCancel, className)
     });
   });
 
-  // 取消登記 inline confirm
+  // 取消登記（畫面正中央的確認視窗，ui/easy_confirm.js）
   el.querySelectorAll('[data-cancel-toggle]').forEach(btn => {
     btn.addEventListener('click', () => {
-      const idx = btn.dataset.cancelToggle;
-      const div = document.getElementById(`cancel-confirm-${idx}`);
-      div.style.display = div.style.display === 'none' ? 'block' : 'none';
-    });
-  });
-  el.querySelectorAll('[data-cancel-no]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const idx = btn.dataset.cancelNo;
-      document.getElementById(`cancel-confirm-${idx}`).style.display = 'none';
-    });
-  });
-  el.querySelectorAll('[data-cancel-ok]').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      const idx    = btn.dataset.cancelOk;
-      const msgEl  = document.getElementById(`cancel-msg-${idx}`);
-      const session = absences[parseInt(idx, 10)]?.session_id;
-      if (!session) return;
-      btn.disabled = true;
-      msgEl.textContent = '取消中…';
-      try {
-        await onCancel(session);
-      } catch (err) {
-        msgEl.textContent = `❌ ${err.message}`;
-        btn.disabled = false;
-      }
+      const row = absences[parseInt(btn.dataset.cancelToggle, 10)];
+      if (!row?.session_id) return;
+      const mk  = makeupMap.get(row.session_id) || {};
+      const esc = window.EasyConfirm.esc;
+      window.EasyConfirm.ask({
+        title: '要取消這筆補課嗎？',
+        html: `缺課日 ${esc(row.session_date)}<br>預約 ${esc(mk.planned_date || '未填')} ${esc(mk.planned_slot)}`,
+        okText: '是，取消這筆補課', noText: '不取消，回上一頁',
+        onOk: () => onCancel(row.session_id),
+      });
     });
   });
 
@@ -367,7 +340,7 @@ function renderAbsences(absences, makeups, rules, onSubmit, onCancel, className)
       const v = dateInput.value;
       if (!v) { dateWarn.style.display = 'none'; }
       else if (v < dateInput.min) {
-        dateWarn.textContent = `⚠ 此日期早於最早可補日（${dateInput.min}）`;
+        dateWarn.textContent = `⚠ 最早只能選 ${dateInput.min}，請重新選日期`;
         dateWarn.style.display = 'block';
       } else if (v > dateInput.max) {
         dateWarn.textContent = `⚠ 此日期超過截止日（${dateInput.max}），仍可送出，請盡快確認`;
@@ -379,7 +352,7 @@ function renderAbsences(absences, makeups, rules, onSubmit, onCancel, className)
     });
 
     function checkAndShowTimeWarn() {
-      const err = _checkWindow(dateInput?.value, getTimeVal(), slots);
+      const err = _checkPast(dateInput?.value, getTimeVal()) || _checkWindow(dateInput?.value, getTimeVal(), slots);
       timeWarn.textContent   = err ? `⚠ ${err}` : '';
       timeWarn.style.display = err ? 'block' : 'none';
     }
@@ -407,7 +380,7 @@ function renderAbsences(absences, makeups, rules, onSubmit, onCancel, className)
         timeWarn.style.display = 'block';
         blocked = true;
       } else {
-        const winErr = _checkWindow(dateVal, timeVal, slots);
+        const winErr = _checkPast(dateVal, timeVal) || _checkWindow(dateVal, timeVal, slots);
         if (winErr) {
           timeWarn.textContent = `⚠ ${winErr}`;
           timeWarn.style.display = 'block';

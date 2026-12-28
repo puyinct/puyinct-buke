@@ -110,7 +110,8 @@ function renderAttendanceAlerts(alerts, callbacks) {
       try {
         await onDepart(overdue[i].makeup_id);
         msg.textContent = '✅ 已確認，尚未補完'; msg.style.color = 'var(--ok-tx)';
-        setTimeout(() => { el.querySelector(`[data-overdue-row="${i}"]`)?.remove(); }, 800);
+        const row = btn.closest('[data-overdue-row]');   // 記住這一列本身；整頁更新後第 i 列可能已是別人
+        setTimeout(() => row?.remove(), 800);
       } catch (e) {
         msg.textContent = `❌ ${e.message}`; msg.style.color = 'var(--danger-tx)';
         el.querySelectorAll(`[data-overdue-row="${i}"] button`).forEach(b => b.removeAttribute('disabled'));
@@ -127,7 +128,8 @@ function renderAttendanceAlerts(alerts, callbacks) {
       try {
         await onComplete(overdue[i].makeup_id);
         msg.textContent = '✅ 補課完成'; msg.style.color = 'var(--ok-tx)';
-        setTimeout(() => { el.querySelector(`[data-overdue-row="${i}"]`)?.remove(); }, 800);
+        const row = btn.closest('[data-overdue-row]');   // 記住這一列本身；整頁更新後第 i 列可能已是別人
+        setTimeout(() => row?.remove(), 800);
       } catch (e) {
         msg.textContent = `❌ ${e.message}`; msg.style.color = 'var(--danger-tx)';
         el.querySelectorAll(`[data-overdue-row="${i}"] button`).forEach(b => b.removeAttribute('disabled'));
@@ -150,10 +152,10 @@ function renderAttendanceAlerts(alerts, callbacks) {
     btn.addEventListener('click', () => {
       const i   = Number(btn.dataset.noshowCancel);
       const row = el.querySelector(`[data-noshow-row="${i}"]`);
-      window.KioskRender.kioskInlineConfirm(row, `確定要取消 ${noShow[i].member_name} 這筆補課登記嗎？`, async () => {
+      window.KioskRender.kioskInlineConfirm(row, '要取消這筆補課嗎？', async () => {
         await onCancelReg(noShow[i].makeup_id);
         row.remove();
-      });
+      }, { html: `${window.EasyConfirm.esc(noShow[i].member_name)}<br>預約 ${window.EasyConfirm.esc(noShow[i].planned_date)} ${window.EasyConfirm.esc(noShow[i].planned_slot)}` });
     });
   });
 
@@ -171,7 +173,8 @@ function renderAttendanceAlerts(alerts, callbacks) {
       try {
         await onTransferMarkAbsent(transferNoShow[i].transfer_id);
         msg.textContent = '✅ 已標未到'; msg.style.color = 'var(--ok-tx)';
-        setTimeout(() => { el.querySelector(`[data-transfer-noshow-row="${i}"]`)?.remove(); }, 800);
+        const row = btn.closest('[data-transfer-noshow-row]');
+        setTimeout(() => row?.remove(), 800);
       } catch (e) {
         msg.textContent = `❌ ${e.message}`; msg.style.color = 'var(--danger-tx)';
         el.querySelectorAll(`[data-transfer-noshow-row="${i}"] button`).forEach(b => b.removeAttribute('disabled'));
@@ -183,10 +186,10 @@ function renderAttendanceAlerts(alerts, callbacks) {
     btn.addEventListener('click', () => {
       const i   = Number(btn.dataset.transferNoshowCancel);
       const row = el.querySelector(`[data-transfer-noshow-row="${i}"]`);
-      window.KioskRender.kioskInlineConfirm(row, `確定要取消 ${transferNoShow[i].member_name} 這筆調班登記嗎？`, async () => {
+      window.KioskRender.kioskInlineConfirm(row, '要取消這筆調班補課嗎？', async () => {
         await onTransferCancel(transferNoShow[i].transfer_id);
         row.remove();
-      });
+      }, { html: `${window.EasyConfirm.esc(transferNoShow[i].member_name)}<br>去上課日 ${window.EasyConfirm.esc(transferNoShow[i].to_date)}` });
     });
   });
 }
@@ -214,7 +217,7 @@ function renderTodayRegistrations(regs, callbacks) {
         <span style="font-weight:500">${m.member_name}</span>
         <span style="color:var(--muted)">　${m.class_name}　缺課日：${m.session_date}　預約：${m.planned_date || ''} ${m.planned_slot || ''}　狀態：${m.status}</span>
       </span>
-      ${canCancel ? `<button class="buke-btn buke-btn-ghost" data-cancel-reg-makeup="${m.makeup_id}" style="font-size:12px;padding:3px 10px;flex-shrink:0">取消登記</button>` : ''}
+      ${canCancel ? `<button class="buke-btn buke-btn-ghost" data-cancel-reg-makeup="${m.makeup_id}" style="font-size:16px;padding:6px 16px;flex-shrink:0">取消登記</button>` : ''}
     </div>`;
   }).join('');
 
@@ -226,7 +229,7 @@ function renderTodayRegistrations(regs, callbacks) {
         <span style="font-weight:500">${t.member_name}</span>
         <span style="color:var(--muted)">　${t.from_class_name} → ${t.to_class_name}　去上課日：${t.to_date}　狀態：${t.status}</span>
       </span>
-      ${canCancel ? `<button class="buke-btn buke-btn-ghost" data-cancel-reg-transfer="${t.transfer_id}" style="font-size:12px;padding:3px 10px;flex-shrink:0">取消登記</button>` : ''}
+      ${canCancel ? `<button class="buke-btn buke-btn-ghost" data-cancel-reg-transfer="${t.transfer_id}" style="font-size:16px;padding:6px 16px;flex-shrink:0">取消登記</button>` : ''}
     </div>`;
   }).join('');
 
@@ -239,10 +242,11 @@ function renderTodayRegistrations(regs, callbacks) {
     btn.addEventListener('click', () => {
       const id  = Number(btn.dataset.cancelRegMakeup);
       const row = btn.closest('div');
-      window.KioskRender.kioskInlineConfirm(row, '確定要取消這筆補課登記嗎？', async () => {
+      const m   = makeups.find(x => Number(x.makeup_id) === id) || {};
+      window.KioskRender.kioskInlineConfirm(row, '要取消這筆補課嗎？', async () => {
         await onCancelMakeup(id);
         row.style.display = 'none';
-      });
+      }, { html: `${window.EasyConfirm.esc(m.member_name)}<br>預約 ${window.EasyConfirm.esc(m.planned_date)} ${window.EasyConfirm.esc(m.planned_slot)}` });
     });
   });
 
@@ -250,10 +254,11 @@ function renderTodayRegistrations(regs, callbacks) {
     btn.addEventListener('click', () => {
       const id  = Number(btn.dataset.cancelRegTransfer);
       const row = btn.closest('div');
-      window.KioskRender.kioskInlineConfirm(row, '確定要取消這筆調班登記嗎？', async () => {
+      const t   = transfers.find(x => Number(x.transfer_id) === id) || {};
+      window.KioskRender.kioskInlineConfirm(row, '要取消這筆調班補課嗎？', async () => {
         await onCancelTransfer(id);
         row.style.display = 'none';
-      });
+      }, { html: `${window.EasyConfirm.esc(t.member_name)}<br>去上課日 ${window.EasyConfirm.esc(t.to_date)}` });
     });
   });
 }

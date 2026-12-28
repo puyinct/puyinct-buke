@@ -36,6 +36,27 @@ function proxyAbsenceLabel(a) {
     : `${a.session_date}（${a.mark}）`;
 }
 
+/**
+ * 讀「時／分」兩格。2026-12-28：時沒填要擋下來，不可默默存成 00 點。
+ * @returns {{ slot: string, error: string }} error 有值＝不能送出
+ */
+function readPlannedSlot(hourVal, minuteVal) {
+  const h = String(hourVal ?? '').trim();
+  const m = String(minuteVal ?? '').trim() || '0';
+  if (h === '') return { slot: '', error: '請填入幾點（時）。' };
+  if (!/^\d{1,2}$/.test(h) || Number(h) > 23) return { slot: '', error: '「時」請填 0 到 23。' };
+  if (!/^\d{1,2}$/.test(m) || Number(m) > 59) return { slot: '', error: '「分」請填 0 到 59。' };
+  return { slot: `${h.padStart(2, '0')}:${m.padStart(2, '0')}`, error: '' };
+}
+
+/** 預約的日期時間是不是已經過去（跟櫃台、培訓補課同一種判斷） */
+function isPastPlanned(dateStr, slot, now) {
+  return new Date(`${dateStr}T${slot}:00`) < (now || new Date());
+}
+
+/** 今天（YYYY-MM-DD），日期欄最早只能選到今天 */
+function todayForMin() { return new Date().toLocaleDateString('sv-SE'); }
+
 /** 代補課表單欄位＋送出按鈕的 body HTML（不含選堂次，那段由呼叫端視情況接在前面） */
 function buildProxyMakeupFieldsHtml() {
   return `
@@ -45,19 +66,19 @@ function buildProxyMakeupFieldsHtml() {
         <option value="精舍培訓課程">精舍培訓課程</option>
       </select>
     </label>
-    <label style="display:block;margin-bottom:12px;font-size:16px">預定補課日期
-      <input type="date" name="planned_date" required class="buke-input" style="display:block;width:100%;margin-top:4px">
-    </label>
-    <div style="display:flex;gap:10px;margin-bottom:12px">
-      <label style="flex:1;font-size:16px">時
+    <div style="margin-bottom:12px;font-size:18px">預定補課日期
+      <input type="date" name="planned_date" required class="buke-input" min="${todayForMin()}">
+    </div>
+    <div style="display:flex;gap:10px;margin-bottom:12px;max-width:300px">
+      <label style="flex:1;font-size:18px">時
         <input type="number" name="hour" min="0" max="23" placeholder="時" class="buke-input" style="display:block;width:100%;margin-top:4px">
       </label>
-      <label style="flex:1;font-size:16px">分
+      <label style="flex:1;font-size:18px">分
         <input type="number" name="minute" min="0" max="59" value="0" class="buke-input" style="display:block;width:100%;margin-top:4px">
       </label>
     </div>
-    <label style="display:block;margin-bottom:16px;font-size:16px">
-      <input type="checkbox" name="earphone"> 借用耳機
+    <label class="buke-check" style="margin-bottom:16px;max-width:440px">
+      <input type="checkbox" name="earphone"> 要借耳機
     </label>
     <div class="proxy-msg" style="margin-bottom:10px;font-size:16px;color:var(--danger)"></div>
     <div style="display:flex;gap:10px">
@@ -89,13 +110,15 @@ function renderProxyMakeupForm(formEl, sb, memberDbId, sessionRef, leaderDbId, o
       panelEl.querySelector('.proxy-submit').addEventListener('click', async () => {
         const method      = panelEl.querySelector('[name=method]').value;
         const plannedDate = panelEl.querySelector('[name=planned_date]').value;
-        const hour        = String(panelEl.querySelector('[name=hour]').value || '0').padStart(2, '0');
-        const minute      = String(panelEl.querySelector('[name=minute]').value || '0').padStart(2, '0');
+        const time        = readPlannedSlot(panelEl.querySelector('[name=hour]').value, panelEl.querySelector('[name=minute]').value);
         const earphone    = panelEl.querySelector('[name=earphone]').checked;
 
-        if (!plannedDate) { msgEl.textContent = '請填入預定日期。'; return; }
+        const problem = !plannedDate ? '請填入預定日期。'
+          : plannedDate < todayForMin() ? '預定日期已經過了，請重新選日期。'
+          : time.error || (isPastPlanned(plannedDate, time.slot) ? '這個時間已經過了，請選晚一點的時間。' : '');
+        if (problem) { msgEl.style.color = 'var(--danger-tx)'; msgEl.textContent = `⚠ ${problem}`; return; }
 
-        const plannedSlot = `${hour}:${minute}`;
+        const plannedSlot = time.slot;
         msgEl.style.color = 'var(--muted)';
         msgEl.textContent = '送出中…';
 
@@ -171,13 +194,15 @@ function renderProxyMakeupPicker(formEl, sb, row, leaderDbId) {
       panelEl.querySelector('.proxy-submit').addEventListener('click', async () => {
         const method      = panelEl.querySelector('[name=method]').value;
         const plannedDate = panelEl.querySelector('[name=planned_date]').value;
-        const hour        = String(panelEl.querySelector('[name=hour]').value || '0').padStart(2, '0');
-        const minute      = String(panelEl.querySelector('[name=minute]').value || '0').padStart(2, '0');
+        const time        = readPlannedSlot(panelEl.querySelector('[name=hour]').value, panelEl.querySelector('[name=minute]').value);
         const earphone    = panelEl.querySelector('[name=earphone]').checked;
 
-        if (!plannedDate) { msgEl.textContent = '請填入預定日期。'; return; }
+        const problem = !plannedDate ? '請填入預定日期。'
+          : plannedDate < todayForMin() ? '預定日期已經過了，請重新選日期。'
+          : time.error || (isPastPlanned(plannedDate, time.slot) ? '這個時間已經過了，請選晚一點的時間。' : '');
+        if (problem) { msgEl.style.color = 'var(--danger-tx)'; msgEl.textContent = `⚠ ${problem}`; return; }
 
-        const plannedSlot = `${hour}:${minute}`;
+        const plannedSlot = time.slot;
         msgEl.style.color = 'var(--muted)';
         msgEl.textContent = '送出中…';
 
@@ -221,19 +246,19 @@ function renderEditMakeupTimeSheet(sb, mk, studentName, leaderDbId, onDone) {
   const [ph0, pm0] = (mk.planned_slot || '').split(':');
 
   const bodyHtml = `
-    <label style="display:block;margin-bottom:12px;font-size:16px">預定補課日期
-      <input type="date" name="planned_date" class="buke-input" style="display:block;width:100%;margin-top:4px" value="${mk.planned_date || ''}">
-    </label>
-    <div style="display:flex;gap:10px;margin-bottom:12px">
-      <label style="flex:1;font-size:16px">時
+    <div style="margin-bottom:12px;font-size:18px">預定補課日期
+      <input type="date" name="planned_date" class="buke-input" min="${todayForMin()}" value="${mk.planned_date || ''}">
+    </div>
+    <div style="display:flex;gap:10px;margin-bottom:12px;max-width:300px">
+      <label style="flex:1;font-size:18px">時
         <input type="number" name="hour" min="0" max="23" class="buke-input" style="display:block;width:100%;margin-top:4px" value="${ph0 || ''}">
       </label>
-      <label style="flex:1;font-size:16px">分
+      <label style="flex:1;font-size:18px">分
         <input type="number" name="minute" min="0" max="59" class="buke-input" style="display:block;width:100%;margin-top:4px" value="${pm0 || '0'}">
       </label>
     </div>
-    <label style="display:block;margin-bottom:16px;font-size:16px">
-      <input type="checkbox" name="earphone"${mk.earphone ? ' checked' : ''}> 借用耳機
+    <label class="buke-check" style="margin-bottom:16px;max-width:440px">
+      <input type="checkbox" name="earphone"${mk.earphone ? ' checked' : ''}> 要借耳機
     </label>
     <label style="display:block;margin-bottom:16px;font-size:16px">備註
       <input type="text" name="note" class="buke-input" style="display:block;width:100%;margin-top:4px" value="${mk.note || ''}">
@@ -255,14 +280,16 @@ function renderEditMakeupTimeSheet(sb, mk, studentName, leaderDbId, onDone) {
 
       panelEl.querySelector('.proxy-submit').addEventListener('click', async () => {
         const plannedDate = panelEl.querySelector('[name=planned_date]').value;
-        const hour        = String(panelEl.querySelector('[name=hour]').value || '0').padStart(2, '0');
-        const minute      = String(panelEl.querySelector('[name=minute]').value || '0').padStart(2, '0');
+        const time        = readPlannedSlot(panelEl.querySelector('[name=hour]').value, panelEl.querySelector('[name=minute]').value);
         const earphone    = panelEl.querySelector('[name=earphone]').checked;
         const note        = panelEl.querySelector('[name=note]').value.trim() || null;
 
-        if (!plannedDate) { msgEl.textContent = '請填入預定日期。'; return; }
+        const problem = !plannedDate ? '請填入預定日期。'
+          : plannedDate < todayForMin() ? '預定日期已經過了，請重新選日期。'
+          : time.error || (isPastPlanned(plannedDate, time.slot) ? '這個時間已經過了，請選晚一點的時間。' : '');
+        if (problem) { msgEl.style.color = 'var(--danger-tx)'; msgEl.textContent = `⚠ ${problem}`; return; }
 
-        const plannedSlot = `${hour}:${minute}`;
+        const plannedSlot = time.slot;
         msgEl.style.color = 'var(--muted)';
         msgEl.textContent = '送出中…';
 
@@ -424,6 +451,8 @@ if (typeof window !== 'undefined') {
 }
 if (typeof module !== 'undefined') {
   module.exports = {
+    readPlannedSlot,
+    isPastPlanned,
     renderProxyMakeupForm,
     renderProxyMakeupPicker,
     getProxyAbsences,

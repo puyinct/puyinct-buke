@@ -58,22 +58,10 @@ function renderTransferTab(view, onSubmit, onCancel) {
         const cancelSection = canCancel
           ? `<div style="margin-top:8px">
                <button data-tr-cancel-toggle="${i}"
-                       style="font-size:13px;padding:4px 10px;border:1px solid var(--danger-tx);
+                       style="font-size:17px;min-height:48px;padding:8px 18px;border:1px solid var(--danger-tx);
                               color:var(--danger-tx);background:none;border-radius:var(--r-pill);cursor:pointer">
                  取消日↔夜間調班補課
                </button>
-               <div id="tr-cancel-confirm-${i}" style="display:none;margin-top:8px;padding:10px 12px;
-                    background:var(--bg);border:1px solid var(--danger-tx);border-radius:var(--r);font-size:14px">
-                 確定要取消這筆日↔夜間調班補課嗎？
-                 <div style="display:flex;gap:8px;margin-top:8px">
-                   <button data-tr-cancel-ok="${i}" class="buke-btn buke-btn-danger"
-                           style="font-size:13px;padding:5px 14px">確定取消</button>
-                   <button data-tr-cancel-no="${i}"
-                           style="font-size:13px;padding:5px 14px;border:1px solid var(--line);
-                                  background:none;border-radius:var(--r-pill);cursor:pointer">不取消</button>
-                 </div>
-                 <span id="tr-cancel-msg-${i}" style="font-size:13px;color:var(--danger-tx);display:block;margin-top:6px"></span>
-               </div>
              </div>`
           : '';
         return `<div class="buke-card ${t.status === '已出席' ? 'pass' : t.status === '未到' ? 'care' : 'warn'}"
@@ -119,38 +107,38 @@ function renderTransferTab(view, onSubmit, onCancel) {
         : `<form id="transfer-form" style="display:flex;flex-direction:column;gap:12px">
 
             <div>
-              <div style="font-size:15px;margin-bottom:6px">
+              <div style="font-size:18px;font-weight:500;margin-bottom:6px">
                 哪一堂課要日↔夜間調班補課 <span style="color:var(--danger-tx)">*</span>
               </div>
               <select name="from_session" class="buke-select" style="width:100%">
                 <option value="">請選擇堂次</option>
                 ${upcomingOpts}
               </select>
-              <div id="tr-from-warn" style="font-size:13px;color:var(--danger-tx);display:none;margin-top:3px"></div>
+              <div id="tr-from-warn" style="font-size:16px;color:var(--danger-tx);display:none;margin-top:3px"></div>
             </div>
 
             <div>
-              <div style="font-size:15px;margin-bottom:6px">
+              <div style="font-size:18px;font-weight:500;margin-bottom:6px">
                 調去哪一班 <span style="color:var(--danger-tx)">*</span>
               </div>
               <select name="to_class" class="buke-select" style="width:100%">
                 <option value="">請選擇班別</option>
                 ${targetOpts}
               </select>
-              <div id="tr-class-warn" style="font-size:13px;color:var(--danger-tx);display:none;margin-top:3px"></div>
+              <div id="tr-class-warn" style="font-size:16px;color:var(--danger-tx);display:none;margin-top:3px"></div>
             </div>
 
             <div>
-              <div style="font-size:15px;margin-bottom:6px">
+              <div style="font-size:18px;font-weight:500;margin-bottom:6px">
                 去上課日期 <span style="color:var(--danger-tx)">*</span>
               </div>
               <input type="date" name="to_date" class="buke-input" style="width:100%">
               <div id="tr-date-auto" style="font-size:13px;color:var(--muted);display:none;margin-top:3px"></div>
-              <div id="tr-date-warn" style="font-size:13px;color:var(--danger-tx);display:none;margin-top:3px"></div>
+              <div id="tr-date-warn" style="font-size:16px;color:var(--danger-tx);display:none;margin-top:3px"></div>
             </div>
 
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-              <button type="submit" class="buke-btn">送出日↔夜間調班補課登記</button>
+              <button type="submit" class="buke-btn" style="font-size:19px;min-height:56px;padding:10px 22px">送出日↔夜間調班補課登記</button>
               <span id="tr-form-msg" style="font-size:15px"></span>
             </div>
           </form>`
@@ -167,34 +155,18 @@ function renderTransferTab(view, onSubmit, onCancel) {
 
   // ── 綁定事件 ─────────────────────────────────────────────────
 
-  // 取消 inline confirm
+  // 取消登記（畫面正中央的確認視窗，ui/easy_confirm.js）
   el.querySelectorAll('[data-tr-cancel-toggle]').forEach(btn => {
     btn.addEventListener('click', () => {
-      const i   = btn.dataset.trCancelToggle;
-      const div = document.getElementById(`tr-cancel-confirm-${i}`);
-      div.style.display = div.style.display === 'none' ? 'block' : 'none';
-    });
-  });
-  el.querySelectorAll('[data-tr-cancel-no]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const i = btn.dataset.trCancelNo;
-      document.getElementById(`tr-cancel-confirm-${i}`).style.display = 'none';
-    });
-  });
-  el.querySelectorAll('[data-tr-cancel-ok]').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      const i      = btn.dataset.trCancelOk;
-      const msgEl  = document.getElementById(`tr-cancel-msg-${i}`);
-      const fromRef = transfers[parseInt(i, 10)]?.from_session_ref;
-      if (!fromRef) return;
-      btn.disabled = true;
-      msgEl.textContent = '取消中…';
-      try {
-        await onCancel(fromRef);
-      } catch (err) {
-        msgEl.textContent = `❌ ${err.message}`;
-        btn.disabled = false;
-      }
+      const t = transfers[parseInt(btn.dataset.trCancelToggle, 10)];
+      if (!t?.from_session_ref) return;
+      const esc = window.EasyConfirm.esc;
+      window.EasyConfirm.ask({
+        title: '要取消這筆調班補課嗎？',
+        html: `${esc(t.from_date)} → ${esc(t.to_class_name)}<br>去上課日 ${esc(t.to_date)}`,
+        okText: '是，取消這筆調班', noText: '不取消，回上一頁',
+        onOk: () => onCancel(t.from_session_ref),
+      });
     });
   });
 

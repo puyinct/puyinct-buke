@@ -48,49 +48,49 @@ function renderTrainingRegisterForm(containerId, member, classes, rules, onFetch
     <div class="row"><span class="name">${member.name}</span><span class="meta">${member.class_name}</span></div>
     <form id="kiosk-training-form" style="margin-top:12px;display:flex;flex-direction:column;gap:10px">
       <div>
-        <div style="font-size:14px;margin-bottom:4px">培訓班別 <span style="color:var(--danger-tx)">*</span></div>
+        <div style="font-size:18px;font-weight:500;margin-bottom:6px">培訓班別 <span style="color:var(--danger-tx)">*</span></div>
         <select name="training_class" class="buke-select" style="width:100%">
           <option value="">請選擇</option>${classOpts}
         </select>
-        <div id="ktr-class-warn" style="font-size:13px;color:var(--danger-tx);display:none;margin-top:2px"></div>
+        <div id="ktr-class-warn" style="font-size:16px;color:var(--danger-tx);display:none;margin-top:2px"></div>
       </div>
       <div>
-        <div style="font-size:14px;margin-bottom:4px">堂次日期／時間 <span style="color:var(--danger-tx)">*</span></div>
+        <div style="font-size:18px;font-weight:500;margin-bottom:6px">堂次日期／時間 <span style="color:var(--danger-tx)">*</span></div>
         <select name="training_session" class="buke-select" style="width:100%" disabled>
           <option value="">請先選擇培訓班別</option>
         </select>
-        <div id="ktr-session-warn" style="font-size:13px;color:var(--danger-tx);display:none;margin-top:2px"></div>
+        <div id="ktr-session-warn" style="font-size:16px;color:var(--danger-tx);display:none;margin-top:2px"></div>
       </div>
       ${noticeHtml}
       <div>
-        <div style="font-size:14px;margin-bottom:4px">預約補課日期 <span style="color:var(--danger-tx)">*</span></div>
-        <input type="date" name="planned_date" class="buke-input" style="width:100%">
-        <div id="ktr-date-warn" style="font-size:13px;color:var(--danger-tx);display:none;margin-top:2px"></div>
+        <div style="font-size:18px;font-weight:500;margin-bottom:6px">預約補課日期 <span style="color:var(--danger-tx)">*</span></div>
+        <input type="date" name="planned_date" class="buke-input">
+        <div id="ktr-date-warn" style="font-size:16px;color:var(--danger-tx);display:none;margin-top:2px"></div>
       </div>
       <div>
-        <div style="font-size:14px;margin-bottom:4px">預約時間 <span style="color:var(--danger-tx)">*</span></div>
-        <div style="display:flex;align-items:center;gap:6px">
+        <div style="font-size:18px;font-weight:500;margin-bottom:6px">預約時間 <span style="color:var(--danger-tx)">*</span></div>
+        <div class="buke-time">
           <select name="planned_hour" class="buke-select" style="flex:1"><option value="">時</option>${hourOpts}</select>
           <span style="color:var(--muted)">:</span>
           <select name="planned_min" class="buke-select" style="flex:1"><option value="">分</option>${minOpts}</select>
         </div>
-        <div id="ktr-time-warn" style="font-size:13px;color:var(--danger-tx);display:none;margin-top:2px"></div>
+        <div id="ktr-time-warn" style="font-size:16px;color:var(--danger-tx);display:none;margin-top:2px"></div>
       </div>
       <div>
-        <div style="font-size:14px;margin-bottom:4px">借用耳機 <span style="color:var(--danger-tx)">*</span></div>
-        <div style="display:flex;gap:16px">
-          <label style="font-size:14px;display:flex;align-items:center;gap:4px;cursor:pointer"><input type="radio" name="earphone" value="true"> 借用</label>
-          <label style="font-size:14px;display:flex;align-items:center;gap:4px;cursor:pointer"><input type="radio" name="earphone" value="false"> 不借用</label>
+        <div style="font-size:18px;font-weight:500;margin-bottom:6px">借用耳機 <span style="color:var(--danger-tx)">*</span></div>
+        <div class="buke-choices">
+          <label class="buke-choice"><input type="radio" name="earphone" value="true"><span>要借耳機</span></label>
+          <label class="buke-choice"><input type="radio" name="earphone" value="false"><span>不用借</span></label>
         </div>
-        <div id="ktr-ear-warn" style="font-size:13px;color:var(--danger-tx);display:none;margin-top:2px"></div>
+        <div id="ktr-ear-warn" style="font-size:16px;color:var(--danger-tx);display:none;margin-top:2px"></div>
       </div>
       <div>
-        <div style="font-size:14px;margin-bottom:4px">備註（選填）</div>
+        <div style="font-size:18px;font-weight:500;margin-bottom:6px">備註（選填）</div>
         <input type="text" name="note" class="buke-input" style="width:100%" placeholder="例：請安排觀看時間">
       </div>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-        <button type="submit" class="buke-btn">登記培訓補課</button>
-        <span id="ktr-msg" style="font-size:14px"></span>
+        <button type="submit" class="buke-btn" style="font-size:20px;min-height:56px;padding:10px 32px">登記培訓補課</button>
+        <span id="ktr-msg" style="font-size:18px"></span>
       </div>
     </form>
   </div>`;
@@ -178,16 +178,16 @@ function toggleTrainingMakeupEditForm(areaId, tm, onEdit) {
   area.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;margin:6px 0 4px;padding:10px;background:var(--bg);border-radius:var(--r-md)">
     <div style="font-size:13px;color:var(--muted)">${_ktrEsc(tm.class_name)}　課程日 ${_ktrEsc(tm.session_date)}${topic}（堂次不能改，要換請取消登記後重新登記）</div>
     <div style="font-size:14px">預約補課日期
-      <input type="date" class="buke-input ktr-edate" style="font-size:14px;margin-top:4px;width:100%" value="${_ktrEsc(tm.planned_date)}">
+      <input type="date" class="buke-input ktr-edate" value="${_ktrEsc(tm.planned_date)}">
     </div>
     <div style="font-size:14px">預約補課時間
-      <div style="display:flex;align-items:center;gap:6px;margin-top:4px">
+      <div class="buke-time" style="margin-top:4px">
         <select class="buke-select ktr-ehour" style="font-size:14px;flex:1"><option value="">時</option>${hourOpts}</select>
         <span style="color:var(--muted)">:</span>
         <select class="buke-select ktr-emin" style="font-size:14px;flex:1"><option value="">分</option>${minOpts}</select>
       </div>
     </div>
-    <label style="font-size:14px;display:flex;align-items:center;gap:8px"><input type="checkbox" class="ktr-eear"${tm.earphone ? ' checked' : ''} style="width:18px;height:18px"> 借用耳機</label>
+    <label class="buke-check" style="max-width:440px"><input type="checkbox" class="ktr-eear"${tm.earphone ? ' checked' : ''}> 要借耳機</label>
     <label style="font-size:14px">備註
       <input class="buke-input ktr-enote" style="font-size:14px;margin-top:4px;width:100%" value="${_ktrEsc(tm.note)}">
     </label>

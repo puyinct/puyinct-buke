@@ -48,10 +48,10 @@
             <input class="buke-input f-total" type="number" min="1"
                    style="margin-top:4px;width:80px" value="${totalVal}">
           </label>
-          <label style="font-size:15px">上課時間
-            <input class="buke-input f-start" type="time"
-                   style="margin-top:4px" value="${v.start_time ? String(v.start_time).slice(0,5) : ''}">
-          </label>
+          <div style="font-size:15px">上課時間
+            <input class="buke-input f-start" type="time" data-easy-time
+                   value="${v.start_time ? String(v.start_time).slice(0,5) : ''}">
+          </div>
         </div>
         <div style="font-size:12px;color:var(--muted)">
           ⚠️ 星期／日夜請務必填寫：匯入資料時的「檔名跟目標班兜不起來」防呆會用到這兩個
@@ -84,6 +84,9 @@
       display.textContent = graduationText(input.value);
     });
   }
+
+  /** 上課時間只選了一部分（例如沒選上午／下午）→ 不可儲存，否則會默默變成沒填 */
+  function startTimeIncomplete(wrap) { return !!wrap.querySelector('.f-start')?.dataset.incomplete; }
 
   /** 讀取表單欄位 */
   function readForm(wrap) {
@@ -616,6 +619,7 @@
       editArea.innerHTML = classFormHtml(cls);
       bindGradHint(editArea);
       card.querySelector('.btn-save-class').addEventListener('click', async () => {
+        if (startTimeIncomplete(card)) { card.querySelector('.form-msg').innerHTML = '<span style="color:var(--danger-tx)">⚠ 上課時間還沒選完，請選好上午／下午、時、分</span>'; return; }
         const fields = readForm(card);
         if (!fields.class_name) { card.querySelector('.form-msg').textContent = '班名不可空白'; return; }
         if (!fields.day_of_week || !fields.day_night) {
@@ -718,6 +722,7 @@
         formWrap.innerHTML = classFormHtml(null);
         bindGradHint(formWrap);
         formWrap.querySelector('.btn-save-class').addEventListener('click', async () => {
+          if (startTimeIncomplete(formWrap)) { formWrap.querySelector('.form-msg').innerHTML = '<span style="color:var(--danger-tx)">⚠ 上課時間還沒選完，請選好上午／下午、時、分</span>'; return; }
           const fields = readForm(formWrap);
           if (!fields.class_name) { formWrap.querySelector('.form-msg').textContent = '班名不可空白'; return; }
           if (!fields.day_of_week || !fields.day_night) {
